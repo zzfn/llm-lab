@@ -8,3 +8,4 @@ data/
 *.pt
 *.safetensors
 .DS_Store
+wandb/
