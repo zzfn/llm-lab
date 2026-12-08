@@ -1,6 +1,6 @@
 # 学习过程
 
-- `plan.html`：12 周计划，用浏览器打开（`open journey/plan.html`）
+- `plan.html`：12 周计划，用浏览器打开（`open journey/plan.html`）；只在本地，不进仓库
 - `lab/`：一步步做的脚本，Claude 写、跑给你看
 - `notes/`：讲解笔记，每个概念留一段能复述的总结
 - `interview.md`：问题记录，还没掌握的题都在这里
