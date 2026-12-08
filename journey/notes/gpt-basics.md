@@ -1,6 +1,6 @@
 # GPT 基础：讲解笔记
 
-和 Claude 一问一答学的内容，每题留一段面试答法。练习状态记在 `journey/interview.md`。
+和 Claude 一问一答学的内容，每题留一段能复述的总结。还没掌握的记在 `journey/interview.md`。
 
 ## 1. 一个 token 从输入到输出经过了什么
 
