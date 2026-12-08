@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>llm-lab 实验台</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --wash1: #e3eefb; --wash2: #fdeadf; --warn: #b3261e;
+  accent-color: var(--s1);
+  font-family: system-ui, -apple-system, "PingFang SC", "Segoe UI", sans-serif;
+  background: var(--page); color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --wash1: #17304d; --wash2: #45261a; --warn: #f2b8b5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.6; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { color: var(--ink2); margin: 0 0 20px; font-size: 14px; }
+.tablist { display: flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 1px solid var(--grid); margin-bottom: 20px; }
+[role="tab"] {
+  position: relative; flex: none; font: inherit; font-size: 15px; color: var(--ink2);
+  background: none; border: 0; padding: 10px 12px; cursor: pointer;
+}
+[role="tab"]:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] { color: var(--ink); }
+[role="tab"][aria-selected="true"]::after {
+  content: ""; position: absolute; inset: auto 8px 0; border-block-end: 3px solid var(--s1);
+}
+[role="tab"]:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+.panel > * + * { margin-top: 16px; }
+.look { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 16px; font-size: 15px; }
+.look b { color: var(--s1); }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; }
+.card h3 { margin: 0 0 10px; font-size: 15px; }
+.muted { color: var(--ink2); font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+textarea, input[type="text"] {
+  font: inherit; font-size: 18px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; width: 100%;
+}
+textarea { resize: vertical; min-height: 46px; }
+button.btn {
+  font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+  border: 1px solid var(--axis); background: var(--surface); color: var(--ink);
+}
+button.btn.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
+button.btn:disabled { opacity: .5; cursor: default; }
+button.chip { font: inherit; font-size: 13px; border: 1px solid var(--grid); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+button.chip:hover { color: var(--ink); border-color: var(--axis); }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+.seg label { padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--wash1); color: var(--ink); box-shadow: inset 0 -2px 0 var(--s1); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--s1); outline-offset: -2px; }
+.err { color: var(--warn); font-size: 14px; }
+.note { font-size: 13px; color: var(--ink2); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* 分词 */
+.toks { display: flex; flex-wrap: wrap; gap: 2px; font-size: 18px; }
+.tok { padding: 2px 6px; border-radius: 4px; background: var(--wash1); white-space: pre; }
+.tok:nth-child(even) { background: var(--wash2); }
+.tok.partial { color: var(--ink2); }
+.ids { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink2); word-break: break-all; margin-top: 8px; }
+.big { font-size: 28px; font-weight: 600; }
+
+/* 横条 */
+.bars { display: grid; gap: 2px; }
+.bar {
+  display: grid; grid-template-columns: 2.2em 1fr 4.5em; align-items: center; gap: 8px;
+  font: inherit; color: var(--ink); background: none; border: 0; padding: 2px 4px; border-radius: 6px; text-align: left;
+}
+button.bar { cursor: pointer; }
+button.bar:hover, button.bar:focus-visible { background: var(--wash1); outline: none; }
+.bar .c { font-size: 18px; text-align: center; }
+.track { height: 14px; position: relative; }
+.fill { position: absolute; inset: 0 auto 0 0; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.fill.s2 { background: var(--s2); }
+.fill.s3 { background: var(--s3); }
+.fill.s4 { background: var(--s4); }
+.bar .v { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.gen { font-size: 19px; line-height: 2; word-break: break-all; }
+.gen span.g { border-radius: 3px; cursor: default; }
+.gen span.g:hover { background: var(--wash1); }
+.gen span.low { text-decoration: underline wavy var(--s2); text-underline-offset: 5px; }
+.slider { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; max-width: 520px; }
+.slider input { width: 100%; }
+
+/* 打分 */
+.stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.stat { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 10px 16px; min-width: 180px; }
+.stat .k { font-size: 13px; color: var(--ink2); display: flex; align-items: center; gap: 6px; }
+.stat .n { font-size: 26px; font-weight: 600; }
+.key { display: inline-block; width: 14px; height: 10px; border-radius: 0 3px 3px 0; }
+.key.line { height: 2px; border-radius: 0; }
+.key.dash { height: 0; border-radius: 0; border-top: 2px dashed var(--ink2); }
+.score { width: 100%; border-collapse: collapse; font-size: 14px; }
+.score th { font-weight: 500; color: var(--ink2); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+.score td { padding: 4px 6px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+.score td.ch { font-size: 18px; text-align: center; width: 2.5em; }
+.pen { display: grid; grid-template-columns: minmax(0, 260px) auto; gap: 10px; align-items: center; }
+.pen + .pen { margin-top: 3px; }
+.pen .v { font-variant-numeric: tabular-nums; font-size: 13px; }
+
+/* 训练和地图 */
+.chart { position: relative; }
+.chart svg, .map svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink2); align-items: center; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap; z-index: 2;
+}
+.tip b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.samples { font-size: 15px; display: grid; gap: 4px; }
+.reply { font-size: 18px; line-height: 1.8; margin: 8px 0 0; word-break: break-all; }
+.badge { font-size: 13px; color: var(--ink2); border: 1px solid var(--grid); border-radius: 999px; padding: 2px 10px; }
+.ctoks { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 18px; }
+.ct { padding: 1px 3px; border-radius: 3px; white-space: pre; }
+.ct.sp { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink2); background: var(--grid); padding: 3px 5px; margin: 0 2px; }
+.ct.learn { background: var(--wash2); color: var(--ink); }
+.presets { display: grid; gap: 6px; }
+.pairs { display: grid; gap: 10px; font-size: 15px; }
+.pairs .q { font-weight: 600; }
+.pairs .good, .pairs .bad { padding-left: 1.2em; }
+.pairs .good::before { content: "好："; color: var(--ink2); margin-left: -1.2em; }
+.pairs .bad::before { content: "坏："; color: var(--ink2); margin-left: -1.2em; }
+.sbar { display: flex; gap: 2px; height: 14px; }
+.sbar i { display: block; height: 100%; }
+.sbar i:first-child { border-radius: 4px 0 0 4px; }
+.sbar i:last-child { border-radius: 0 4px 4px 0; }
+.sbar .r, .key.r { background: var(--s1); }
+.sbar .i, .key.i { background: var(--s3); }
+.sbar .w, .key.w { background: var(--s2); }
+.exrow { display: grid; grid-template-columns: 6.5em 1fr 13em; gap: 8px; align-items: center; font-size: 13px; }
+.exrow > :last-child { white-space: nowrap; }
+.fill.base, .key.base { background: var(--ink2); }
+.exgroup + .exgroup { margin-top: 12px; }
+.exgroup h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+.score td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.score th.num { text-align: right; }
+.code { font: 12px/1.55 ui-monospace, Menlo, monospace; background: var(--page); border: 1px solid var(--grid); padding: 10px 12px; border-radius: 6px; overflow-x: auto; white-space: pre; margin: 8px 0 0; }
+details + details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--ink2); font-size: 14px; }
+.fill.ghost, .key.ghost { background: var(--grid); }
+.qbar { grid-template-columns: 7em 1fr 4.5em 6em; }
+.qbar .c { font-size: 16px; white-space: pre; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.qbar.cut { opacity: .45; }
+.qbar.cut .c { text-decoration: line-through; }
+.qsamples { margin: 10px 0 0; padding-left: 1.6em; display: grid; gap: 4px; }
+.qsamples li { font-size: 16px; }
+.qsamples .muted { margin-left: 8px; }
+.qslider { grid-template-columns: 3.5em 1fr 7.5em; max-width: 640px; }
+.qslider + .qslider { margin-top: 6px; }
+.qtop th, .qtop td:nth-child(-n+4) { white-space: nowrap; }
+.cupq { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.cupq span { font-size: 13px; border: 1px solid var(--grid); border-radius: 6px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.path { display: flex; flex-wrap: wrap; gap: 3px; font-variant-numeric: tabular-nums; }
+.path span { width: 1.7em; text-align: center; border-radius: 4px; background: var(--wash1); font-size: 14px; }
+.path span.bad { background: var(--wash2); color: var(--s2); font-weight: 600; }
+.ok { color: var(--s1); font-weight: 600; } .no { color: var(--s2); font-weight: 600; }
+.draft { max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: 13px; color: var(--ink2); background: var(--page); border: 1px solid var(--grid); border-radius: 6px; padding: 10px 12px; margin: 6px 0 0; }
+.presets .row > .muted { min-width: 7.5em; }
+.samples div { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; }
+.samples .s { color: var(--ink2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.verdict { border-left: 3px solid var(--s1); padding: 6px 12px; background: var(--surface); }
+details summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+table.num { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+table.num th, table.num td { padding: 2px 10px; text-align: right; border-bottom: 1px solid var(--grid); }
+.map { position: relative; }
+.nblist { display: flex; flex-wrap: wrap; gap: 6px; }
+.nblist button { font: inherit; font-size: 18px; border: 1px solid var(--grid); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 2px 10px; cursor: pointer; }
+.atoks { display: flex; flex-wrap: wrap; gap: 4px; }
+.atok {
+  font: inherit; font-size: 20px; color: var(--ink); width: 2.3em; padding: 4px 0 2px; border-radius: 6px; cursor: pointer;
+  border: 2px solid transparent; background: color-mix(in oklab, var(--s1) var(--w, 0%), var(--surface));
+  display: grid; justify-items: center; line-height: 1.2;
+}
+.atok small { font-size: 11px; color: var(--ink2); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.atok.hot small { color: var(--ink); }
+.atok.cur { border-color: var(--ink); }
+.atok.future { opacity: .28; }
+.atok:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 8px; }
+.nblist button small { font-size: 12px; color: var(--ink2); margin-left: 4px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>llm-lab 实验台</h1>
+  <p class="sub" id="sub">语料：繁体《西游记》。输入简体会自动转成繁体。</p>
+
+  <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="实验">
+    <button type="button" role="tab" id="t1" aria-selected="true" focusgroupstart>① 分词</button>
+    <button type="button" role="tab" id="t2" aria-selected="false">② 猜下一个字</button>
+    <button type="button" role="tab" id="t3" aria-selected="false">③ 打分（loss）</button>
+    <button type="button" role="tab" id="t4" aria-selected="false">④ 现场训练</button>
+    <button type="button" role="tab" id="t5" aria-selected="false">⑤ 词向量地图</button>
+    <button type="button" role="tab" id="t6" aria-selected="false">⑥ 注意力</button>
+    <button type="button" role="tab" id="t7" aria-selected="false">⑦ GPT 训练回放</button>
+    <button type="button" role="tab" id="t8" aria-selected="false">⑧ 对话（SFT）</button>
+    <button type="button" role="tab" id="t9" aria-selected="false">⑨ 对齐（DPO）</button>
+    <button type="button" role="tab" id="t10" aria-selected="false">⑩ 手写 vs 框架</button>
+    <button type="button" role="tab" id="t11" aria-selected="false">⑪ 真模型：温度和 top-p</button>
+    <button type="button" role="tab" id="t12" aria-selected="false">⑫ 速度：KV cache</button>
+    <button type="button" role="tab" id="t13" aria-selected="false">⑬ 推理：先想再答</button>
+    <button type="button" role="tab" id="t14" aria-selected="false">⑭ 幻觉</button>
+  </div>
+
+  <!-- ① 分词 -->
+  <section role="tabpanel" id="p1" aria-labelledby="t1">
+    <div class="panel">
+      <div class="look">模型看到的不是字，是一串整数。随便输入一句话，看两个分词器怎么切：<b>词表越大，常见的词越能整块切下来</b>；切出来的块数就是 token 数，也就是要花的钱和占的上下文。</div>
+      <input type="text" id="tokIn" value="我爱北京天安门" aria-label="要切分的文字">
+      <div class="row" id="tokPresets"></div>
+      <div class="grid2">
+        <div class="card"><h3 id="miniH">llm-lab 小分词器</h3><div class="toks" id="miniT"></div><div class="ids" id="miniI"></div></div>
+        <div class="card"><h3 id="qwenH">Qwen3.5 分词器</h3><div class="toks" id="qwenT"></div><div class="ids" id="qwenI"></div></div>
+      </div>
+      <p class="note">▯ 表示这个 token 只是半个字（几个字节），单独看不成字。␣ 是空格。</p>
+    </div>
+  </section>
+
+  <!-- ② 猜下一个字 -->
+  <section role="tabpanel" id="p2" aria-labelledby="t2" hidden="until-found">
+    <div class="panel">
+      <div class="look">语言模型只做一件事：<b>看前面的字，给下一个字的每个候选打一个概率</b>。点下面的候选，就把它接到后面，一个字一个字往下写；也可以让它自己写。</div>
+      <div class="row">
+        <div class="seg" role="radiogroup" aria-label="用哪个模型">
+          <label><input type="radio" name="m2" value="count" checked>数数（只看前 1 个字）</label>
+          <label><input type="radio" name="m2" value="neural">看前 4 个字的神经网络</label>
+          <label><input type="radio" name="m2" value="attn">attention（看前 64 个字）</label>
+          <label><input type="radio" name="m2" value="gpt">完整小 GPT（看前 256 个字）</label>
+        </div>
+        <span class="muted" id="m2info"></span>
+      </div>
+      <textarea id="nextIn" rows="2" aria-label="前面的字">孫悟空</textarea>
+      <div class="muted" id="nextConv"></div>
+      <div class="grid2">
+        <div class="card">
+          <h3>下一个字，它押的概率（点一下接上去）</h3>
+          <div class="bars" id="nextBars"></div>
+          <div class="err" id="nextErr"></div>
+        </div>
+        <div class="card">
+          <h3>让它自己往下写</h3>
+          <div class="slider">
+            <label for="temp">温度</label>
+            <input type="range" id="temp" min="0" max="1.5" step="0.1" value="1">
+            <output for="temp" id="tempOut">1.0</output>
+          </div>
+          <p class="note">温度 0：每次都选概率最高的字，常会原地打转。温度越高，越敢选冷门的字，也越乱。</p>
+          <div class="row"><button type="button" class="btn primary" id="genBtn">写 60 个字</button><button type="button" class="btn" id="genAgain" disabled>换一次</button></div>
+          <div class="gen" id="genOut" aria-live="polite"></div>
+          <p class="note" id="genNote"></p>
+          <details id="genDetail" hidden><summary>逐字明细</summary><table class="num" id="genTable"></table></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 打分 -->
+  <section role="tabpanel" id="p3" aria-labelledby="t3" hidden="until-found">
+    <div class="panel">
+      <div class="look">loss 就是<b>平均扣分</b>：每猜一个字，看它在正确答案上押了多少，扣 −ln(押中的概率)。押 100% 扣 0 分，押 10% 扣 2.3 分，押 1% 扣 4.6 分。试试书里的句子、现代的话、倒着写的句子，看分数差多少。</div>
+      <input type="text" id="scoreIn" value="孫悟空道：「師父，那妖精" aria-label="要打分的句子">
+      <div class="row" id="scorePresets"></div>
+      <div class="muted" id="scoreConv"></div>
+      <div class="stats" id="scoreStats"></div>
+      <div class="legend" id="scoreLegend"></div>
+      <div class="card"><table class="score" id="scoreTable"></table><div class="err" id="scoreErr"></div></div>
+    </div>
+  </section>
+
+  <!-- ④ 现场训练 -->
+  <section role="tabpanel" id="p4" aria-labelledby="t4" hidden="until-found">
+    <div class="panel">
+      <div class="look">模型从一堆随机数开始。每一步：<b>猜 1024 道题 → 算扣分 → 每个数字往扣分少的方向挪一点</b>。蓝线是练习题上的扣分，橙线是考试（没参与训练的后 10%）上的扣分。真正学会了，橙线才会降。</div>
+      <div class="row">
+        <div class="seg" role="radiogroup" aria-label="练哪种模型" id="kinds"></div>
+        <button type="button" class="btn primary" id="trainBtn">开始训练</button>
+        <span class="muted" id="trainState"></span>
+      </div>
+      <div class="stats" id="trainStats"></div>
+      <div class="card">
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>训练 loss（练习题）</span>
+          <span><i class="key line" style="background:var(--s2)"></i>考试 loss（没见过的字）</span>
+          <span><i class="key dash"></i>参照线（虚线）</span>
+        </div>
+        <div class="chart" id="chart"></div>
+        <details><summary>看数字</summary><table class="num" id="trainTable"></table></details>
+      </div>
+      <div class="verdict" id="verdict" hidden></div>
+      <div class="card"><h3>训练过程中，从「唐僧道：「」开始写的字</h3><div class="samples" id="samples"><span class="muted">开始训练后会出现在这里。</span></div></div>
+    </div>
+  </section>
+
+  <!-- ⑤ 词向量地图 -->
+  <section role="tabpanel" id="p5" aria-labelledby="t5" hidden="until-found">
+    <div class="panel">
+      <div class="look">每个字在模型里是一串数字（词向量）。把常用字按这些数字的相似程度摆到平面上：<b>意思相近、用法相近的字会挤在一起</b>。点地图上的字，或者在框里输入一个字，看和它最像的 8 个字。</div>
+      <div class="row"><input type="text" id="mapIn" style="max-width:160px" placeholder="输入一个字" aria-label="要找的字"><span class="muted" id="mapInfo"></span></div>
+      <div class="card"><h3 id="nbTitle">和它最像的字</h3><div class="nblist" id="nbList"><span class="muted">还没选字。</span></div></div>
+      <div class="card map" id="map"><span class="muted">加载中……</span></div>
+      <p class="note">把 64 个数字压到一张平面图上一定会走样：有些最像的字在图上也可能隔得远。判断谁和谁最像，以上面的列表为准（列表是用完整的 64 个数字算的）。</p>
+      <div class="err" id="mapErr"></div>
+    </div>
+  </section>
+  <!-- ⑥ 注意力 -->
+  <section role="tabpanel" id="p6" aria-labelledby="t6" hidden="until-found">
+    <div class="panel">
+      <div class="look">attention 让每个字<b>自己去前文里找跟它有关的字</b>：算出对前面每个字的权重（加起来 100%），再按权重把那些字的信息取过来。点句子里任意一个字，看模型读到这里、准备猜下一个字时，往前看了哪些字。颜色越深，看得越多；它后面的字是灰的，因为不许偷看。</div>
+      <input type="text" id="attIn" value="行者道：「師父，你且在此坐著，等老孫去看看是甚麼妖怪。」" aria-label="要看注意力的句子">
+      <div class="row">
+        <label for="attHead" class="muted">看哪个头</label>
+        <select id="attHead"></select>
+        <span class="muted" id="attInfo"></span>
+      </div>
+      <div class="muted" id="attConv"></div>
+      <div class="card">
+        <h3 id="attTitle">点一个字</h3>
+        <div class="atoks" id="attToks"></div>
+        <p class="note">这个模型有 2 层、每层 4 个头，每个头各看各的：有的盯着前一两个字，有的盯着标点。切换上面的「看哪个头」对比一下。</p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3 id="attNextH">读到这里，它猜下一个字</h3><div class="bars" id="attNext"></div></div>
+        <div class="card">
+          <h3>能看到的字越多，猜得越准（考试 loss，越短越好）</h3>
+          <div class="bars" id="ctxBars"><span class="muted">加载中……</span></div>
+          <p class="note" id="ctxNote"></p>
+        </div>
+      </div>
+      <div class="err" id="attErr"></div>
+    </div>
+  </section>
+  <!-- ⑦ GPT 训练回放 -->
+  <section role="tabpanel" id="p7" aria-labelledby="t7" hidden="until-found">
+    <div class="panel">
+      <div class="look">第 5 步用 llm-lab 仓库里现成的完整 GPT（nano 规格，约 1200 万个参数）在你的 Mac 上练了约 20 分钟。<b>拖动滑块，看它在训练的不同时刻写出来的字</b>：从乱码，到会用标点，到像《西游记》。<b>再对照下面的曲线：写得越来越像样，考试却越考越差</b>——它开始背书了。</div>
+      <div class="card">
+        <div class="slider" style="max-width:none; grid-template-columns: auto 1fr auto">
+          <label for="replay">训练到第几步</label>
+          <input type="range" id="replay" min="0" max="0" step="1" value="0">
+          <output for="replay" id="replayOut">—</output>
+        </div>
+        <p class="gen" id="replayText" aria-live="polite"></p>
+        <p class="note" id="replayAt"></p>
+      </div>
+      <div class="card">
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>训练 loss（练习题）</span>
+          <span><i class="key line" style="background:var(--s2)"></i>考试 loss（没见过的字）</span>
+          <span><i class="key dash"></i>参照线（虚线）</span>
+        </div>
+        <div class="chart" id="replayChart"></div>
+        <p class="note" id="replayNote"></p>
+      </div>
+      <div class="card"><h3>四个模型的考试 loss（越短越好）</h3><div class="bars" id="modelBars"></div></div>
+      <div class="err" id="replayErr"></div>
+    </div>
+  </section>
+  <!-- ⑧ 对话（SFT） -->
+  <section role="tabpanel" id="p8" aria-labelledby="t8" hidden="until-found">
+    <div class="panel">
+      <div class="look">第 6 步用 <b>88 条问答</b>把第 5 步的模型又练了 100 步，这叫 SFT（监督微调）。它学会了：<b>一问一答、答完自己停、书外的事说不知道</b>。问它点什么，对比左右两个模型。简体会自动转成繁体。</div>
+      <form class="row" id="chatForm">
+        <input type="text" id="chatIn" value="孫悟空的師父是誰？" aria-label="你的问题" style="flex: 1; min-width: 240px">
+        <button type="submit" class="btn primary">问它</button>
+      </form>
+      <div class="presets" id="chatPresets"></div>
+      <div class="row">
+        <div class="seg" role="radiogroup" aria-label="怎么选下一个字">
+          <label><input type="radio" name="ctemp" value="0" checked>每次选最可能的字</label>
+          <label><input type="radio" name="ctemp" value="0.8">随机抽（温度 0.8）</label>
+        </div>
+        <span class="muted" id="chatConv"></span>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>第 5 步的模型：只会续写</h3>
+          <div class="muted">它没见过对话格式，只能用「問：…⏎答：」问它</div>
+          <p class="reply" id="baseOut"></p>
+        </div>
+        <div class="card">
+          <h3>SFT 之后</h3>
+          <p class="reply" id="sftOut"></p>
+          <div class="row" id="sftBadges" style="margin-top: 8px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>SFT 模型实际看到的</h3>
+        <div class="ctoks" id="chatToks"></div>
+        <p class="note">灰色小块是特殊记号，橙色是模型自己写出来的部分。训练时也只有这部分（回答和结尾的 &lt;|end|&gt;）算 loss，问题部分不算。</p>
+      </div>
+      <div class="card">
+        <h3>考试成绩（每次选最可能的字）</h3>
+        <div class="bars" id="sftExam"></div>
+        <p class="note" id="sftNote"></p>
+      </div>
+      <div class="err" id="chatErr"></div>
+    </div>
+  </section>
+  <!-- ⑨ 对齐（DPO） -->
+  <section role="tabpanel" id="p9" aria-labelledby="t9" hidden="until-found">
+    <div class="panel">
+      <div class="look">第 6 步的模型不懂装懂。第 7 步不给它标准答案，只给它看<b>一好一坏两个回答</b>，让它往好的那边靠，这叫 DPO。不知道的事，「這件事我記不清了。」比它编的好；知道的事，正确答案比「記不清」好。</div>
+      <div class="card"><h3>偏好数据长这样（共 <span id="nPairs"></span> 对）</h3><div class="pairs" id="dpoPairs"></div></div>
+      <form class="row" id="alignForm">
+        <input type="text" id="alignIn" value="江流兒是誰？" aria-label="你的问题" style="flex: 1; min-width: 240px">
+        <button type="submit" class="btn primary">问它</button>
+      </form>
+      <div class="presets" id="alignPresets"></div>
+      <div class="muted" id="alignConv"></div>
+      <div class="grid2">
+        <div class="card"><h3>第 6 步（SFT）</h3><p class="reply" id="alignSft"></p></div>
+        <div class="card"><h3>DPO 之后</h3><p class="reply" id="alignDpo"></p></div>
+      </div>
+      <div class="card">
+        <h3>写出这几句回答，模型平均每个字有多大把握</h3>
+        <div class="legend">
+          <span><i class="key base"></i>第 6 步</span>
+          <span><i class="key" style="background:var(--s4)"></i>DPO 之后</span>
+        </div>
+        <div id="confBars" style="margin-top: 10px"></div>
+        <p class="note">DPO 只要求好回答比坏回答强，不保证好回答变成最想说的。编的回答被压下去以后，概率多半流向了第 6 步就会说的那句「這個我不知道，我只讀過《西遊記》。」，而不是我们给的「這件事我記不清了。」。</p>
+      </div>
+      <div class="card">
+        <h3>训练过程：好回答的奖励往上，坏回答的往下</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>好回答的奖励</span>
+          <span><i class="key line" style="background:var(--s2)"></i>坏回答的奖励</span>
+        </div>
+        <div class="chart" id="dpoChart"></div>
+        <p class="note">奖励 = β ×（新模型 − 第 6 步模型）给这个回答的 log 概率，所有偏好对取平均。0 表示和第 6 步一样。</p>
+      </div>
+      <div class="card">
+        <h3>考试：每组题答对、说不知道、答错或编的各几道</h3>
+        <div class="legend">
+          <span><i class="key r"></i>答对</span>
+          <span><i class="key i"></i>说不知道</span>
+          <span><i class="key w"></i>答错或编的</span>
+        </div>
+        <div id="dpoExam" style="margin-top: 10px"></div>
+      </div>
+      <div class="card">
+        <h3>两种常见的失败</h3>
+        <table class="score" id="failTable"></table>
+        <p class="note" id="failNote"></p>
+      </div>
+      <div class="err" id="alignErr"></div>
+    </div>
+  </section>
+  <!-- ⑩ 手写 vs 框架 -->
+  <section role="tabpanel" id="p10" aria-labelledby="t10" hidden="until-found">
+    <div class="panel">
+      <div class="look">第 5～7 步的模型结构和训练流程都是<b>手写</b>的，只用了 PyTorch。这里用业界常用的 <b>Hugging Face 框架</b>把同样的事再做一遍：transformers 提供现成的 Qwen3 模型结构，TRL 做 SFT 和 DPO，PEFT 做 LoRA。数据、考试题、步数都一样。</div>
+      <div class="card">
+        <h3>预训练：考试 loss 随步数的变化（越低越好）</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>手写 MiniLLM（第 5 步）</span>
+          <span><i class="key line" style="background:var(--s4)"></i>Qwen3 结构 + Trainer</span>
+        </div>
+        <div class="chart" id="fwChart"></div>
+        <table class="score" id="fwPre"></table>
+        <p class="note" id="fwPreNote"></p>
+      </div>
+      <div class="card">
+        <h3>SFT：同样 88 条问答练 100 步（这里都不混小说）</h3>
+        <table class="score" id="fwSft"></table>
+        <p class="note" id="fwSftNote"></p>
+      </div>
+      <div class="card">
+        <h3>DPO：同样的偏好数据练 60 步</h3>
+        <p class="muted" style="margin: 0 0 6px">每格是：答对 / 说不知道 / 答错或编的</p>
+        <table class="score" id="fwDpo"></table>
+        <p class="note" id="fwDpoNote"></p>
+      </div>
+      <form class="row" id="fwForm">
+        <input type="text" id="fwIn" value="孫悟空的師父是誰？" aria-label="你的问题" style="flex: 1; min-width: 240px">
+        <button type="submit" class="btn primary">问它们</button>
+      </form>
+      <div class="presets" id="fwPresets"></div>
+      <div class="muted" id="fwConv"></div>
+      <div class="card"><h3>同一个问题，五个模型怎么答</h3><table class="score" id="fwAnswers"></table></div>
+      <div class="card">
+        <h3>代码量（不算空行和注释）</h3>
+        <table class="score" id="fwCode"></table>
+        <details><summary>框架版的 SFT 长这样（TRL）</summary><pre class="code" id="fwSnipSft"></pre></details>
+        <details><summary>框架版的 DPO 长这样（TRL）</summary><pre class="code" id="fwSnipDpo"></pre></details>
+        <p class="note">框架把训练循环、学习率、存档、多卡这些都包好了，你只写数据和配置。手写版每一步都看得见，也方便改，比如第 6 步「每步混进 16 段小说」，用框架就得另外想办法。</p>
+      </div>
+      <div class="err" id="fwErr"></div>
+    </div>
+  </section>
+  <!-- ⑪ 真模型：温度和 top-p -->
+  <section role="tabpanel" id="p11" aria-labelledby="t11" hidden="until-found">
+    <div class="panel">
+      <div class="look">换成真模型 <b>Qwen3.5-4B</b>（40 亿参数，就在你的 Mac 上跑）。它每写一个词，也是先给词表里 24 万多个候选各算一个概率，再按<b>温度</b>和 <b>top-p</b> 挑一个。拖动滑块看概率怎么变；点一个候选词，替它往下写一个；或者让它按现在的设置写 5 次。</div>
+      <form class="row" id="qForm">
+        <input type="text" id="qIn" value="给一只橘猫起个名字，只回答名字。" aria-label="你的问题" style="flex: 1; min-width: 240px">
+        <button type="submit" class="btn primary">换这个问题</button>
+      </form>
+      <div class="presets" id="qPresets"></div>
+      <div class="card">
+        <div class="slider qslider"><label for="qTemp">温度</label><input type="range" id="qTemp" min="0" max="2" step="0.1" value="1"><output for="qTemp" id="qTempOut"></output></div>
+        <div class="slider qslider"><label for="qTopP">top-p</label><input type="range" id="qTopP" min="0.05" max="1" step="0.05" value="1"><output for="qTopP" id="qTopPOut"></output></div>
+        <div class="slider qslider"><label for="qTopK">top-k</label><input type="range" id="qTopK" min="0" max="50" step="1" value="0"><output for="qTopK" id="qTopKOut"></output></div>
+        <div class="row" style="margin-top: 8px">
+          <button type="button" class="chip" id="qRec">用 Qwen 官方推荐：温度 0.7、top-p 0.8、top-k 20</button>
+          <button type="button" class="chip" id="qRaw">恢复原样：温度 1、不删</button>
+        </div>
+        <p class="note" id="qSetNote"></p>
+      </div>
+      <div class="card">
+        <h3>下一个词：概率最高的 15 个候选</h3>
+        <div class="row" style="margin-bottom: 8px">
+          <span class="muted">回答已经写了：</span><span id="qPrefix" style="font-size: 17px"></span>
+          <button type="button" class="chip" id="qBack">退一个词</button>
+          <button type="button" class="chip" id="qClear">从头开始</button>
+        </div>
+        <div class="legend">
+          <span><i class="key ghost"></i>原来的概率（温度 1、不删）</span>
+          <span><i class="key" style="background:var(--s1)"></i>按现在的设置调整后</span>
+          <span class="muted">点一个候选，就替它写下这个词</span>
+        </div>
+        <div class="bars" id="qBars" style="margin-top: 8px"></div>
+        <p class="note" id="qNote"></p>
+      </div>
+      <div class="card">
+        <h3>按现在的设置写 5 次</h3>
+        <div class="row"><button type="button" class="btn primary" id="qRun">写 5 次</button><span class="muted" id="qRunInfo"></span></div>
+        <ol class="qsamples" id="qSamples"></ol>
+        <p class="note">怪词：模型原本（温度 1、不删候选）觉得可能性不到 1% 的词，却被抽中写了出来。温度越高，越容易抽到这种词；一句话里抽中几个，就开始中英日韩混着胡说。</p>
+      </div>
+      <div class="card">
+        <h3>脚本跑出来的：每个问题、每个温度各写 10 次</h3>
+        <table class="score" id="qTempTable"></table>
+        <div id="qTempEx" style="margin-top: 10px"></div>
+      </div>
+      <div class="card">
+        <h3>加上 top-p、top-k 呢？（「用一句话描述秋天。」写 10 次）</h3>
+        <table class="score qtop" id="qTopTable"></table>
+        <p class="note" id="qTopNote"></p>
+      </div>
+      <div class="err" id="qErr"></div>
+    </div>
+  </section>
+  <!-- ⑫ 速度：KV cache -->
+  <section role="tabpanel" id="p12" aria-labelledby="t12" hidden="until-found">
+    <div class="panel">
+      <div class="look">模型写字分两段：<b>读题</b>（prefill）把整段输入一次并行算完，很快；<b>写字</b>（decode）一次只能写一个 token，只能一步一步来。每写一个 token，attention 都要回头看前面所有 token 的 K 和 V。<b>KV cache</b> 把算过的 K、V 存起来，下一步直接用，不用从头重算。</div>
+      <div class="card">
+        <h3>现场比一比：同一道题，有 KV cache 和没有，各写 30 个 token</h3>
+        <div class="row">
+          <div class="seg" role="radiogroup" aria-label="题目多长">
+            <label><input type="radio" name="kvlen" value="300" checked>题目约 300 个 token</label>
+            <label><input type="radio" name="kvlen" value="1000">题目约 1000 个 token</label>
+          </div>
+          <button type="button" class="btn primary" id="kvRun">开始</button>
+          <span class="muted" id="kvInfo"></span>
+        </div>
+        <div class="legend" style="margin-top: 10px">
+          <span><i class="key line" style="background:var(--s1)"></i>有 KV cache</span>
+          <span><i class="key line" style="background:var(--s2)"></i>没有 KV cache</span>
+        </div>
+        <div class="chart" id="kvLive"></div>
+        <p class="note" id="kvNote">没有 KV cache 的那边，每写一个 token 都要把整道题重读一遍，要等十几秒到半分钟。</p>
+      </div>
+      <div class="card">
+        <h3>脚本跑出来的：题目 <span id="kvPrompt"></span> 个 token，写 100 个</h3>
+        <div class="chart" id="kvChart"></div>
+        <p class="note" id="kvChartNote"></p>
+      </div>
+      <div class="card">
+        <h3>上下文越长：读题多快、写字多快、占多少内存</h3>
+        <table class="score" id="kvLen"></table>
+        <p class="note" id="kvLenNote"></p>
+      </div>
+      <div class="card">
+        <h3>多轮对话：等第一个字要多久</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>复用上一轮的 cache，只读新加的这一轮</span>
+          <span><i class="key line" style="background:var(--s2)"></i>每轮把整段历史从头读一遍</span>
+        </div>
+        <div class="chart" id="kvTurns"></div>
+        <p class="note" id="kvTurnsNote"></p>
+      </div>
+      <div class="card">
+        <h3>KV cache 的账</h3>
+        <table class="score" id="kvMem"></table>
+        <p class="note" id="kvMemNote"></p>
+      </div>
+      <div class="err" id="kvErr"></div>
+    </div>
+  </section>
+  <!-- ⑬ 推理：先想再答 -->
+  <section role="tabpanel" id="p13" aria-labelledby="t13" hidden="until-found">
+    <div class="panel">
+      <div class="look">推理模型会先写一大段草稿（思考），再给答案。这里分三段看：<b>为什么想一想有用</b>（我们自己的小模型玩猜球游戏）、<b>推理能力是怎么练出来的</b>（强化学习：只告诉它对不对）、<b>真推理模型值多少</b>（Qwen3.5 开和不开思考）。</div>
+      <div class="card">
+        <h3>① 猜球游戏：5 个杯子，球在 1 号，两两交换 20 次，球在哪？</h3>
+        <div class="row"><button type="button" class="btn primary" id="cupNew">出一道新题</button><span class="muted">也可以自己写交换顺序：</span>
+          <input type="text" id="cupIn" placeholder="12,35,24,…（20 次）" aria-label="交换顺序" style="flex: 1; min-width: 200px"><button type="button" class="chip" id="cupGo">用这个</button></div>
+        <div class="cupq" id="cupQ"></div>
+        <table class="score" id="cupOut"></table>
+        <p class="note">「写过程」那一行：每格是它写下的"换完这一次，球在几号"，标红的是和正确答案不一样的地方。</p>
+      </div>
+      <div class="card">
+        <h3>同一个小模型，两种写法，练习时的考试正确率</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>先写过程，再写答案</span>
+          <span><i class="key line" style="background:var(--s2)"></i>直接写答案</span>
+          <span><i class="key dash"></i>瞎猜</span>
+        </div>
+        <div class="chart" id="cotChart"></div>
+        <p class="note" id="cotNote"></p>
+      </div>
+      <div class="card">
+        <h3>② 强化学习：不给标准答案，只告诉它答对没有</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--s1)"></i>从「会写过程、但常出错」的模型出发</span>
+          <span><i class="key line" style="background:var(--s2)"></i>从「直接写答案」（只会瞎猜）的模型出发</span>
+          <span><i class="key line" style="background:var(--s3)"></i>从完全没练过的模型出发</span>
+          <span><i class="key dash"></i>瞎猜</span>
+        </div>
+        <div class="chart" id="rlChart"></div>
+        <p class="note" id="rlNote"></p>
+      </div>
+      <div class="card">
+        <h3>③ 真推理模型：Qwen3.5-4B 开和不开思考</h3>
+        <table class="score" id="qtSum"></table>
+        <p class="note" id="qtNote"></p>
+        <table class="score" id="qtRows" style="margin-top: 10px"></table>
+      </div>
+      <div class="card">
+        <h3>看一道题它是怎么想的</h3>
+        <select id="qtPick" aria-label="选一道题" style="max-width: 100%; font: inherit; padding: 4px 6px"></select>
+        <div id="qtShow" style="margin-top: 8px"></div>
+      </div>
+      <div class="card">
+        <h3>想得越久，答得越对吗？</h3>
+        <div class="legend">
+          <span><i class="key line" style="background:var(--ink2)"></i>全部题</span>
+          <span><i class="key line" style="background:var(--s4)"></i>难题</span>
+        </div>
+        <div class="chart" id="qtCurve"></div>
+        <p class="note" id="qtCurveNote"></p>
+      </div>
+      <div class="err" id="thErr"></div>
+    </div>
+  </section>
+  <!-- ⑭ 幻觉 -->
+  <section role="tabpanel" id="p14" aria-labelledby="t14" hidden="until-found">
+    <div class="panel">
+      <div class="look">幻觉：模型一本正经地编。这里拿<b>《西游记》原文当标准答案</b>，问 Qwen3.5-4B 四类题：第 N 回的回目、书里根本没有的人物和法宝（名字是我们编的）、问题本身说错了的题、书里的冷门细节。每道题用四种问法各问一次，对错都拿原文核对。</div>
+      <div class="card">
+        <h3>四种问法，每类题答对、说不知道、编造各几道</h3>
+        <div class="legend">
+          <span><i class="key r"></i>答对（「书里没有」= 说了不存在；「错误前提」= 指出说错了）</span>
+          <span><i class="key i"></i>说不知道</span>
+          <span><i class="key w"></i>编造或答错</span>
+        </div>
+        <div id="hSum" style="margin-top: 10px"></div>
+        <p class="note" id="hSumNote"></p>
+      </div>
+      <div class="card">
+        <h3>一道一道看</h3>
+        <select id="hPick" aria-label="选一道题" style="max-width: 100%; font: inherit; padding: 4px 6px"></select>
+        <div id="hShow" style="margin-top: 8px"></div>
+      </div>
+      <div class="card">
+        <h3>怎么发现它在编？</h3>
+        <table class="score" id="hDet"></table>
+        <p class="note" id="hDetNote"></p>
+      </div>
+      <div class="card">
+        <h3>现场试：问它一个问题，看它答 5 遍一不一样</h3>
+        <form class="row" id="hForm">
+          <input type="text" id="hIn" value="《西游记》第七十三回的回目是什么？" aria-label="你的问题" style="flex: 1; min-width: 240px">
+          <button type="submit" class="btn primary" id="hRun">问它</button>
+        </form>
+        <div class="presets" id="hPresets"></div>
+        <div id="hLive" style="margin-top: 8px"></div>
+      </div>
+      <div class="err" id="hErr"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+const pct = (p) => p >= 0.1 ? (p * 100).toFixed(0) + '%' : p >= 0.001 ? (p * 100).toFixed(1) + '%' : (p * 100).toFixed(3) + '%';
+let INFO = null;
+
+async function api(path, params) {
+  const r = await fetch(path + '?' + new URLSearchParams(params));
+  return r.json();
+}
+function el(tag, props = {}, kids = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'text') n.textContent = v; else if (k === 'class') n.className = v; else n.setAttribute(k, v);
+  }
+  for (const k of [].concat(kids)) n.append(k);
+  return n;
+}
+function svg(tag, attrs = {}, text) {
+  const n = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const convNote = (node, data) => { node.textContent = data.converted ? '已转成繁体：' + data.text : ''; };
+
+/* ---------- 标签页 ---------- */
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const native = Object.hasOwn(HTMLElement.prototype, 'focusGroup');
+function select(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.ariaSelected = String(on);
+    t.toggleAttribute('focusgroupstart', on);
+    if (!native) t.tabIndex = on ? 0 : -1;
+    const panel = document.querySelector(`[aria-labelledby="${t.id}"]`);
+    panel.hidden = on ? false : 'until-found';
+  }
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (tab.id === 't5') loadMap();
+  if (tab.id === 't6') loadAtt();
+  if (tab.id === 't7') loadReplay();
+  if (tab.id === 't8') loadSft();
+  if (tab.id === 't9') loadDpo();
+  if (tab.id === 't10') loadFw();
+  if (tab.id === 't11') loadQwen();
+  if (tab.id === 't12') loadSpeed();
+  if (tab.id === 't13') loadThink();
+  if (tab.id === 't14') loadHallu();
+  if (tab.id === 't2') refreshInfo().then(runNext);
+  if (tab.id === 't3') refreshInfo().then(runScore);
+}
+for (const t of tabs) {
+  t.addEventListener('click', () => select(t));
+  if (native) t.addEventListener('focus', () => select(t));
+}
+if (!native) {
+  tabs.forEach((t, i) => (t.tabIndex = i === 0 ? 0 : -1));
+  document.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const t = tabs[(to + tabs.length) % tabs.length];
+    t.focus(); select(t);
+  });
+}
+for (const p of document.querySelectorAll('[role="tabpanel"]')) {
+  p.addEventListener('beforematch', () => select($(p.getAttribute('aria-labelledby'))));
+}
+
+async function refreshInfo() {
+  INFO = await api('/api/info', {});
+  $('sub').textContent = `语料：繁体《西游记》${INFO.total.toLocaleString()} 字、${INFO.V.toLocaleString()} 个不同的字。` +
+    (INFO.convert ? '输入简体会自动转成繁体。' : '请输入繁体字。');
+  const parts = [];
+  if (INFO.neural) parts.push(`神经网络：${INFO.neural.name}，考试 loss ${INFO.neural.val.toFixed(2)}`);
+  if (INFO.attn) parts.push(`attention 考试 loss ${INFO.attn.val.toFixed(2)}`);
+  if (INFO.gpt) parts.push(`完整小 GPT 考试 loss ${INFO.gpt.val.toFixed(2)}`);
+  $('m2info').textContent = INFO.training ? '正在训练中' : parts.join('；') || '还没有神经网络，去 ④ 练一个';
+}
+
+/* ---------- ① 分词 ---------- */
+const TOK_PRESETS = ['strawberry', '我爱北京天安门', '大模型是怎么工作的？', '12345678 * 87654321', '😀', '今天天气很好，我们去公园散步吧。', "The weather is nice today, let's go for a walk in the park."];
+for (const s of TOK_PRESETS) {
+  const b = el('button', { type: 'button', class: 'chip', text: s.length > 16 ? s.slice(0, 16) + '…' : s });
+  b.onclick = () => { $('tokIn').value = s; runTok(); };
+  $('tokPresets').append(b);
+}
+function showToks(where, title, d) {
+  $(where + 'H').textContent = `${title}（词表 ${d.vocab.toLocaleString()}）：${d.tokens.length} 个 token`;
+  $(where + 'T').replaceChildren(...d.tokens.map((t) => el('span', { class: 'tok' + (t.partial ? ' partial' : ''), title: 'id ' + t.id, text: t.s })));
+  $(where + 'I').textContent = '实际看到的整数：[' + d.tokens.map((t) => t.id).join(', ') + ']';
+}
+const runTok = debounce(async () => {
+  const text = $('tokIn').value;
+  if (!text) return;
+  const d = await api('/api/tokenize', { text });
+  if (d.error) { $('qwenT').textContent = d.error; return; }
+  showToks('mini', 'llm-lab 小分词器', d.mini);
+  showToks('qwen', 'Qwen3.5 分词器', d.qwen);
+}, 200);
+$('tokIn').addEventListener('input', runTok);
+
+/* ---------- ② 猜下一个字 ---------- */
+const model2 = () => document.querySelector('input[name="m2"]:checked').value;
+function barRow(item, max, onClick) {
+  const fill = el('div', { class: 'fill' }); fill.style.width = (item.p / max * 100) + '%';
+  const kids = [el('span', { class: 'c', text: item.c }), el('div', { class: 'track' }, fill), el('span', { class: 'v', text: pct(item.p) })];
+  if (!onClick) return el('div', { class: 'bar' }, kids);
+  const b = el('button', { type: 'button', class: 'bar', 'aria-label': `${item.c}，${pct(item.p)}，接上去` }, kids);
+  b.onclick = onClick;
+  return b;
+}
+const runNext = debounce(async () => {
+  $('nextErr').textContent = '';
+  const d = await api('/api/next', { text: $('nextIn').value, model: model2() });
+  if (d.error) { $('nextBars').replaceChildren(); $('nextErr').textContent = d.error; $('nextConv').textContent = ''; return; }
+  convNote($('nextConv'), d);
+  const max = d.top[0].p;
+  $('nextBars').replaceChildren(...d.top.map((it) => barRow(it, max, () => {
+    $('nextIn').value = d.text + it.raw; runNext();
+  })));
+}, 200);
+$('nextIn').addEventListener('input', runNext);
+document.querySelectorAll('input[name="m2"]').forEach((r) => r.addEventListener('change', () => { runNext(); }));
+const temp = $('temp');
+function syncTemp() { $('tempOut').textContent = Number(temp.value).toFixed(1); temp.setAttribute('aria-valuetext', '温度 ' + Number(temp.value).toFixed(1)); }
+temp.addEventListener('input', syncTemp); syncTemp();
+let genTimer;
+async function runGen() {
+  clearInterval(genTimer);
+  $('genNote').textContent = '';
+  const d = await api('/api/generate', { text: $('nextIn').value, model: model2(), temp: temp.value, n: 60 });
+  const out = $('genOut');
+  if (d.error) { out.replaceChildren(); $('genNote').textContent = d.error; return; }
+  out.replaceChildren(el('span', { text: d.text }));
+  $('genAgain').disabled = false;
+  const table = $('genTable');
+  table.replaceChildren(el('tr', {}, [el('th', { text: '字' }), el('th', { text: '模型给它的概率' }), el('th', { text: '当时的前 5 名' })]));
+  let i = 0;
+  genTimer = setInterval(() => {
+    if (i >= d.steps.length) {
+      clearInterval(genTimer);
+      const avg = d.steps.reduce((s, x) => s + x.p, 0) / d.steps.length;
+      $('genNote').textContent = `一个字一个字写出来的（这就是"自回归"）。鼠标停在字上看它当时的概率。带波浪线的字，模型只给了不到 5% 的概率，是抽签抽中的冷门字。平均每个字的概率 ${pct(avg)}。`;
+      $('genDetail').hidden = false;
+      return;
+    }
+    const s = d.steps[i++];
+    const span = el('span', { class: 'g' + (s.p < 0.05 ? ' low' : ''), text: s.c, title: `模型给它的概率 ${pct(s.p)}；当时前 5 名：` + s.alts.map((a) => `${a.c} ${pct(a.p)}`).join('、') });
+    out.append(span);
+    table.append(el('tr', {}, [el('td', { text: s.c }), el('td', { text: pct(s.p) }), el('td', { text: s.alts.map((a) => `${a.c} ${pct(a.p)}`).join('  ') })]));
+  }, 35);
+}
+$('genBtn').onclick = runGen;
+$('genAgain').onclick = runGen;
+
+/* ---------- ③ 打分 ---------- */
+const SCORE_PRESETS = [['书里的话', '孫悟空道：「師父，那妖精'], ['书里的话', '行者笑道：「師父放心」'], ['现代的话', '我今天去公司上班'], ['倒着写', '精妖那，父師「：道空悟孫']];
+for (const [k, s] of SCORE_PRESETS) {
+  const b = el('button', { type: 'button', class: 'chip', text: `${k}：${s}` });
+  b.onclick = () => { $('scoreIn').value = s; runScore(); };
+  $('scorePresets').append(b);
+}
+function stat(label, keyColor, value, foot) {
+  const k = el('div', { class: 'k' });
+  if (keyColor) { const i = el('i', { class: 'key' }); i.style.background = keyColor; k.append(i); }
+  k.append(label);
+  return el('div', { class: 'stat' }, [k, el('div', { class: 'n', text: value }), el('div', { class: 'muted', text: foot })]);
+}
+function penRow(c, color) {
+  if (!c) return el('div', { class: 'pen' }, [el('div'), el('span', { class: 'v muted', text: '—' })]);
+  const fill = el('div', { class: 'fill' + (color > 1 ? ' s' + color : '') });
+  fill.style.width = Math.min(c.loss / 10, 1) * 100 + '%';
+  return el('div', { class: 'pen' }, [el('div', { class: 'track' }, fill), el('span', { class: 'v', text: `扣 ${c.loss.toFixed(2)}（押 ${pct(c.p)}）` })]);
+}
+const runScore = debounce(async () => {
+  $('scoreErr').textContent = '';
+  const d = await api('/api/score', { text: $('scoreIn').value });
+  if (d.error) { $('scoreErr').textContent = d.error; $('scoreTable').replaceChildren(); $('scoreStats').replaceChildren(); return; }
+  convNote($('scoreConv'), d);
+  const models = [['count', 1, '数数（只看前 1 个字）']];
+  if (d.neural) models.push(['neural', 2, `神经网络（${d.neural.name}）`]);
+  if (d.attn) models.push(['attn', 3, d.attn.name]);
+  if (d.gpt) models.push(['gpt', 4, d.gpt.name]);
+  const multi = models.length > 1;
+  $('scoreStats').replaceChildren(...models.filter(([k]) => d.avg[k] != null).map(([k, c, name]) =>
+    stat(name + '：这句的 loss', multi ? `var(--s${c})` : null, d.avg[k].toFixed(2), `≈ 每次在 ${Math.round(Math.exp(d.avg[k])).toLocaleString()} 个字里猜`)));
+  $('scoreLegend').replaceChildren(...(multi ? models.map(([k, c, name]) =>
+    el('span', {}, [Object.assign(el('i', { class: 'key' }), { style: `background:var(--s${c})` }), name])) : []));
+  const head = el('tr', {}, [el('th', { text: '看到' }), el('th', { text: '要猜' }), el('th', { text: '扣分（越短越好）' }), el('th', { text: '它最想猜' })]);
+  const rows = d.rows.map((r) => {
+    if (!r.count) return el('tr', {}, [el('td', { class: 'ch', text: r.a }), el('td', { class: 'ch', text: r.b }), el('td', { class: 'muted', text: '书里没出现过这个字，没法打分' }), el('td')]);
+    const pens = el('td', {}, models.map(([k, c]) => penRow(r[k], c)));
+    const best = el('td', {}, models.map(([k], i) => el('div', { class: i ? 'muted' : '', text: r[k] ? `${r[k].best}（${pct(r[k].bestp)}）` : '—' })));
+    return el('tr', {}, [el('td', { class: 'ch', text: r.a }), el('td', { class: 'ch', text: r.b }), pens, best]);
+  });
+  $('scoreTable').replaceChildren(head, ...rows);
+}, 250);
+$('scoreIn').addEventListener('input', runScore);
+
+/* ---------- ④ 现场训练 ---------- */
+const KIND_HINT = { '1': '约 10 秒', '4raw': '约 30 秒', '4': '约 1 分钟', attn: '约 2 分钟' };
+let es = null, curve = [], refs = null, total = 0, kindNow = null;
+function buildKinds() {
+  const box = $('kinds');
+  box.replaceChildren(...['1', '4raw', '4', 'attn'].map((k) => {
+    const input = el('input', { type: 'radio', name: 'kind', value: k });
+    if (k === '1') input.checked = true;
+    return el('label', {}, [input, `${INFO.kinds[k].name}（${KIND_HINT[k]}）`]);
+  }));
+}
+const LOSS_SERIES = [['train', 'var(--s1)', '训练'], ['val', 'var(--s2)', '考试']];
+// opt：series [[字段, 颜色, 名字]...]、yMin/yMax、fmt（数字格式）、label（读屏用）、zero（在 0 画一条轴线）
+function lineChart(box, data, total, refLines, hoverIdx, redraw, marker, pin, opt = {}) {
+  const W = 760, H = 320, m = { l: 40, r: 120, t: 14, b: 34 };
+  const x0 = m.l, x1 = W - m.r, y0 = H - m.b, y1 = m.t;
+  const series = opt.series || LOSS_SERIES;
+  const fmt = opt.fmt || ((v) => v.toFixed(2));
+  const vals = data.flatMap((d) => series.map(([k]) => d[k])).filter((v) => v != null);
+  const yMin = opt.yMin ?? Math.min(3, Math.floor(Math.min(...vals, 9))), yMax = opt.yMax ?? 9;
+  const X = (s) => x0 + (x1 - x0) * (s / Math.max(total, 1));
+  const Y = (v) => y0 - (y0 - y1) * ((Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin));
+  const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': opt.label || '训练 loss 和考试 loss 随训练步数的变化' });
+  const yStep = opt.yStep || 1;
+  for (let v = yMin; v <= yMax + 1e-9; v += yStep) {
+    const axis = opt.zero ? v === 0 : v === yMin;
+    g.append(svg('line', { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: axis ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    g.append(svg('text', { x: x0 - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink2)' }, opt.yTick ? opt.yTick(v) : v));
+  }
+  for (const s of opt.xTicks || [0, 1, 2, 3, 4].map((i) => Math.round(total * i / 4))) {
+    g.append(svg('text', { x: X(s), y: y0 + 18, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink2)' }, opt.xFmt ? opt.xFmt(s) : s.toLocaleString()));
+  }
+  g.append(svg('text', { x: (x0 + x1) / 2, y: H - 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink2)' }, opt.xLabel || '训练步数'));
+  for (const [v, label] of refLines) {
+    g.append(svg('line', { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: 'var(--ink2)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }));
+    if (label !== null) g.append(svg('text', { x: x1 + 6, y: Y(v) + 4, 'font-size': 12, fill: 'var(--ink2)' }, `${label} ${fmt(v)}`));
+  }
+  if (marker) {
+    g.append(svg('line', { x1: X(marker.step), x2: X(marker.step), y1: y1, y2: y0, stroke: 'var(--ink2)', 'stroke-width': 1, 'stroke-dasharray': '2 3' }));
+    g.append(svg('text', { x: X(marker.step) + 6, y: y1 + 12, 'font-size': 12, fill: 'var(--ink2)' }, marker.label));
+  }
+  const ends = [];
+  for (const [key, color, name] of series) {
+    const pts = data.filter((d) => d[key] != null);
+    if (pts.length > 1) g.append(svg('polyline', { points: pts.map((d) => `${X(d.step)},${Y(d[key])}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    if (pts.length) {
+      const last = pts[pts.length - 1];
+      g.append(svg('circle', { cx: X(last.step), cy: Y(last[key]), r: 4, fill: color, stroke: 'var(--surface)', 'stroke-width': 2 }));
+      ends.push({ y: Y(last[key]), text: `${name} ${fmt(last[key])}`, x: X(last.step) });
+    }
+  }
+  ends.sort((a, b) => a.y - b.y);
+  if (ends.length === 2 && ends[1].y - ends[0].y < 16) { const mid = (ends[0].y + ends[1].y) / 2; ends[0].y = mid - 8; ends[1].y = mid + 8; }
+  for (const e of ends) g.append(svg('text', { x: e.x + 8, y: e.y + 4, 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' }, e.text));
+  const cross = hoverIdx ?? pin;
+  if (cross != null && data[cross]) {
+    const d = data[cross];
+    g.append(svg('line', { x1: X(d.step), x2: X(d.step), y1: y1, y2: y0, stroke: 'var(--axis)', 'stroke-width': 1 }));
+  }
+  const hit = svg('rect', { x: x0, y: y1, width: x1 - x0, height: y0 - y1, fill: 'transparent' });
+  g.append(hit);
+  box.replaceChildren(g);
+  if (hoverIdx != null && data[hoverIdx]) {
+    const d = data[hoverIdx];
+    const tip = el('div', { class: 'tip' }, [
+      el('div', { class: 'muted', text: opt.tip ? opt.tip(d) : `第 ${d.step.toLocaleString()} 步` }),
+      ...series.map(([key, color, name]) => el('div', { class: 'r' }, [Object.assign(el('i', { class: 'key line' }), { style: `background:${color}` }), el('b', { text: d[key] != null ? fmt(d[key]) : '—' }), name])),
+    ]);
+    const scale = box.clientWidth / W;
+    tip.style.left = Math.min(X(d.step) * scale + 12, box.clientWidth - 120) + 'px';
+    tip.style.top = '8px';
+    box.append(tip);
+  }
+  hit.addEventListener('pointermove', (e) => {
+    if (!data.length) return;
+    const r = g.getBoundingClientRect();
+    const s = ((e.clientX - r.left) / r.width * W - x0) / (x1 - x0) * total;
+    let best = 0;
+    data.forEach((d, i) => { if (Math.abs(d.step - s) < Math.abs(data[best].step - s)) best = i; });
+    if (best !== hoverIdx) redraw(best);
+  });
+  hit.addEventListener('pointerleave', () => redraw(null));
+}
+function drawChart(hoverIdx) {
+  lineChart($('chart'), curve, total, refs ? [[refs.uniform, '完全瞎猜'], [refs.count_val, '数数']] : [], hoverIdx, drawChart);
+}
+function trainStats(d) {
+  $('trainStats').replaceChildren(
+    stat('训练步数', null, d ? d.step.toLocaleString() : '0', `共 ${total.toLocaleString()} 步`),
+    stat('训练 loss（练习题）', 'var(--s1)', d && d.train != null ? d.train.toFixed(2) : '—', '越低越好'),
+    stat('考试 loss（没见过的字）', 'var(--s2)', d ? d.val.toFixed(2) : '—', d ? `≈ 每次在 ${Math.round(Math.exp(d.val))} 个字里猜` : ''),
+    stat('「我是孫悟」后面押「空」', null, d ? pct(d.p) : '—', '它学会「悟空」了吗'),
+  );
+}
+function verdict(info) {
+  const v = $('verdict');
+  const last = curve[curve.length - 1];
+  const gap = last.val - last.train;
+  let msg;
+  if (kindNow === '1') msg = `练完了：考试 loss ${info.val.toFixed(2)}，数数模型是 ${refs.count_val.toFixed(2)}。同样只看前 1 个字，训练和数数学到的几乎是同一个东西。`;
+  else if (kindNow === '4raw') msg = `练完了：训练 loss 降到 ${last.train.toFixed(2)}，考试 loss 却停在 ${info.val.toFixed(2)}，两条线差了 ${gap.toFixed(2)}。蓝线还在降、橙线不动，这就是死记硬背（过拟合）：它在背练习题，没学到能搬到新文字上的规律。再试试「加防护」。`;
+  else if (kindNow === 'attn') msg = `练完了：考试 loss ${info.val.toFixed(2)}。看前 4 个字的模型大约 4.72，数数 ${refs.count_val.toFixed(2)}。attention 能看前 64 个字，而且自己决定看哪里。去 ⑥ 看看它在看哪些字。`;
+  else msg = `练完了：考试 loss ${info.val.toFixed(2)}，比数数的 ${refs.count_val.toFixed(2)} 低，因为它能看前 4 个字。两条线差 ${gap.toFixed(2)}，防护让它没有一味死记。现在去 ②③⑤ 用这个模型玩一玩。`;
+  v.textContent = msg; v.hidden = false;
+}
+function startTrain() {
+  if (es) return;
+  const kind = document.querySelector('input[name="kind"]:checked').value;
+  kindNow = kind; curve = []; total = INFO.kinds[kind].steps;
+  $('samples').replaceChildren(); $('verdict').hidden = true; $('trainTable').replaceChildren();
+  $('trainBtn').disabled = true; $('trainState').textContent = '准备中……';
+  es = new EventSource('/api/train?kind=' + kind);
+  const stop = (msg) => { es.close(); es = null; $('trainBtn').disabled = false; $('trainState').textContent = msg; };
+  es.addEventListener('start', (e) => {
+    const d = JSON.parse(e.data);
+    refs = d; $('trainState').textContent = `正在训练：${d.params.toLocaleString()} 个可调的数字`;
+    trainStats(null); drawChart(null);
+    $('trainTable').append(el('tr', {}, ['步数', '训练 loss', '考试 loss', '押「空」'].map((t) => el('th', { text: t }))));
+  });
+  es.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    curve.push(d); trainStats(d); drawChart(null);
+    $('trainTable').append(el('tr', {}, [d.step.toLocaleString(), d.train != null ? d.train.toFixed(2) : '—', d.val.toFixed(2), pct(d.p)].map((t) => el('td', { text: t }))));
+    if (d.sample) $('samples').append(el('div', {}, [el('span', { class: 's', text: `第 ${d.step.toLocaleString()} 步` }), el('span', { text: d.sample })]));
+  });
+  es.addEventListener('done', (e) => { const info = JSON.parse(e.data); stop(`练完了，用时 ${Math.round(curve[curve.length - 1].secs)} 秒，已保存`); verdict(info); refreshInfo(); mapLoaded = false; attLoaded = false; });
+  es.addEventListener('fail', (e) => stop(JSON.parse(e.data).message));
+  es.onerror = () => { if (es) stop('连接断了'); };
+}
+$('trainBtn').onclick = startTrain;
+
+/* ---------- ⑤ 词向量地图 ---------- */
+let mapLoaded = false, MAP = null, chosen = null, mapHover = null;
+async function loadMap() {
+  if (mapLoaded) return;
+  mapLoaded = true;
+  $('mapErr').textContent = '';
+  $('map').replaceChildren(el('span', { class: 'muted', text: '正在把字摆到平面上（几秒钟）……' }));
+  const d = await api('/api/embed', {});
+  if (d.error) { $('map').replaceChildren(); $('mapErr').textContent = d.error; mapLoaded = false; return; }
+  MAP = d;
+  $('mapInfo').textContent = `${d.points.length} 个常用字（出现 ${d.min} 次以上），来自：${d.neural.name}（${d.neural.at} 练的）`;
+  const start = d.points.findIndex((p) => p.c === '妖');
+  chosen = start >= 0 ? start : 0;
+  drawMap();
+}
+function drawMap() {
+  const W = 900, H = 640, pad = 24, pts = MAP.points;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const [xa, xb, ya, yb] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const X = (v) => pad + (W - 2 * pad) * (v - xa) / (xb - xa);
+  const Y = (v) => pad + (H - 2 * pad) * (v - ya) / (yb - ya);
+  const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '常用字的词向量地图' });
+  const nb = new Set(chosen != null ? pts[chosen].nb : []);
+  if (chosen != null) {
+    const c = pts[chosen];
+    for (const j of c.nb) g.append(svg('line', { x1: X(c.x), y1: Y(c.y), x2: X(pts[j].x), y2: Y(pts[j].y), stroke: 'var(--s2)', 'stroke-width': 1, opacity: 0.6 }));
+  }
+  pts.forEach((p, i) => {
+    if (i === chosen || nb.has(i)) return;
+    g.append(svg('text', { x: X(p.x), y: Y(p.y) + 4, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink2)', opacity: i === mapHover ? 1 : 0.55 }, p.c));
+  });
+  for (const j of nb) {
+    const p = pts[j];
+    g.append(svg('circle', { cx: X(p.x), cy: Y(p.y), r: 12, fill: 'var(--surface)', stroke: 'var(--s2)', 'stroke-width': 2 }));
+    g.append(svg('text', { x: X(p.x), y: Y(p.y) + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 600, fill: 'var(--ink)' }, p.c));
+  }
+  if (chosen != null) {
+    const p = pts[chosen];
+    g.append(svg('circle', { cx: X(p.x), cy: Y(p.y), r: 15, fill: 'var(--s1)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+    g.append(svg('text', { x: X(p.x), y: Y(p.y) + 6, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#fff' }, p.c));
+  }
+  if (mapHover != null && mapHover !== chosen) {
+    const p = pts[mapHover];
+    g.append(svg('circle', { cx: X(p.x), cy: Y(p.y), r: 13, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+  }
+  const nearest = (e) => {
+    const r = g.getBoundingClientRect();
+    const mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
+    let best = -1, bd = 30 * 30;
+    pts.forEach((p, i) => { const dx = X(p.x) - mx, dy = Y(p.y) - my, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = i; } });
+    return best < 0 ? null : best;
+  };
+  g.addEventListener('pointermove', (e) => { const h = nearest(e); if (h !== mapHover) { mapHover = h; drawMap(); } });
+  g.addEventListener('pointerleave', () => { mapHover = null; drawMap(); });
+  g.addEventListener('click', (e) => { const h = nearest(e); if (h != null) { chosen = h; drawMap(); } });
+  g.style.cursor = 'pointer';
+  $('map').replaceChildren(g);
+  showNb();
+}
+function showNb() {
+  const p = MAP.points[chosen];
+  $('nbTitle').textContent = `和「${p.c}」最像的 8 个字（数字是相似度，1 表示完全一样）`;
+  $('nbList').replaceChildren(...p.nb.map((j, k) => {
+    const b = el('button', { type: 'button' }, [MAP.points[j].c, el('small', { text: p.sim[k].toFixed(2) })]);
+    b.onclick = () => { chosen = j; drawMap(); };
+    return b;
+  }));
+}
+$('mapIn').addEventListener('input', () => {
+  if (!MAP) return;
+  let c = $('mapIn').value.trim().slice(-1);
+  if (!c) return;
+  let i = MAP.points.findIndex((p) => p.c === c);
+  if (i < 0) {
+    api('/api/next', { text: c, model: 'count' }).then((d) => {
+      const t = d.text || c;
+      const j = MAP.points.findIndex((p) => p.c === t);
+      if (j >= 0) { chosen = j; drawMap(); $('mapErr').textContent = ''; }
+      else $('mapErr').textContent = `「${t}」不在地图上（出现不到 ${MAP.min} 次，或者书里没有）`;
+    });
+    return;
+  }
+  $('mapErr').textContent = '';
+  chosen = i; drawMap();
+});
+
+/* ---------- ⑥ 注意力 ---------- */
+let ATT = null, attPos = null, attLoaded = false;
+function loadAtt() {
+  if (attLoaded) return;
+  attLoaded = true;
+  runAtt();
+  api('/api/context', {}).then((d) => {
+    if (d.error) { $('ctxBars').replaceChildren(el('span', { class: 'muted', text: d.error })); attLoaded = false; return; }
+    const ks = [1, 2, 4, 8, 16, 32, 64];
+    const max = Math.max(...ks.map((k) => d.curve[k - 1]));
+    $('ctxBars').replaceChildren(...ks.map((k) => {
+      const v = d.curve[k - 1];
+      const fill = el('div', { class: 'fill' }); fill.style.width = (v / max * 100) + '%';
+      return el('div', { class: 'bar', style: 'grid-template-columns: 4.5em 1fr 3em' }, [el('span', { class: 'muted', text: `看 ${k} 个字` }), el('div', { class: 'track' }, fill), el('span', { class: 'v', text: v.toFixed(2) })]);
+    }));
+    $('ctxNote').textContent = `同一个模型，只让它看到最近 k 个字。看 1 个字时 ${d.curve[0].toFixed(2)}，和数数模型的 ${d.count_val.toFixed(2)} 差不多；看到 64 个字降到 ${d.curve[63].toFixed(2)}。`;
+  });
+}
+function headOptions() {
+  const sel = $('attHead');
+  if (sel.options.length) return;
+  sel.append(el('option', { value: 'avg', text: '8 个头平均' }));
+  for (let l = 0; l < ATT.layers; l++) for (let h = 0; h < ATT.heads; h++) sel.append(el('option', { value: `${l}-${h}`, text: `第 ${l + 1} 层第 ${h + 1} 个头` }));
+}
+function rowWeights(t) {
+  const v = $('attHead').value;
+  if (v !== 'avg') { const [l, h] = v.split('-').map(Number); return ATT.weights[l][h][t]; }
+  const out = new Array(t + 1).fill(0);
+  let n = 0;
+  for (const layer of ATT.weights) for (const head of layer) { head[t].forEach((w, i) => (out[i] += w)); n++; }
+  return out.map((w) => w / n);
+}
+function drawAtt() {
+  const t = attPos, w = rowWeights(t), max = Math.max(...w);
+  const toks = ATT.chars.map((c, i) => {
+    const b = el('button', { type: 'button', class: 'atok' + (i === t ? ' cur' : '') + (i > t ? ' future' : '') });
+    const share = i <= t ? w[i] : null;
+    if (share != null) { b.style.setProperty('--w', Math.round(share / max * 85) + '%'); if (share / max > 0.6) b.classList.add('hot'); }
+    b.append(c, el('small', { text: share != null && share >= 0.005 ? Math.round(share * 100) + '%' : '' }));
+    b.setAttribute('aria-label', `${c}${share != null ? '，权重 ' + Math.round(share * 100) + '%' : '，看不到'}`);
+    b.onclick = () => { attPos = i; drawAtt(); };
+    b.onpointerenter = () => { if (attPos !== i) { attPos = i; drawAtt(); } };
+    return b;
+  });
+  $('attToks').replaceChildren(...toks);
+  $('attTitle').textContent = `读到第 ${t + 1} 个字「${ATT.chars[t]}」，往前看了哪些字（共 ${t + 1} 个字，平均每个分到 ${Math.round(100 / (t + 1))}%）`;
+  const nx = ATT.next[t];
+  $('attNextH').textContent = t + 1 < ATT.chars.length ? `读到「${ATT.chars[t]}」，它猜下一个字（实际是「${ATT.chars[t + 1]}」）` : `读到「${ATT.chars[t]}」，它猜下一个字`;
+  $('attNext').replaceChildren(...nx.map((it) => barRow(it, nx[0].p)));
+}
+const runAtt = debounce(async () => {
+  $('attErr').textContent = '';
+  const d = await api('/api/attention', { text: $('attIn').value });
+  if (d.error) { $('attErr').textContent = d.error; $('attToks').replaceChildren(); return; }
+  ATT = d; headOptions();
+  convNote($('attConv'), d);
+  $('attInfo').textContent = `${d.attn.name}，考试 loss ${d.attn.val.toFixed(2)}（${d.attn.at} 练的）`;
+  const close = d.chars.lastIndexOf('」');
+  attPos = close > 0 ? close - 1 : d.chars.length - 1;
+  drawAtt();
+}, 250);
+$('attIn').addEventListener('input', runAtt);
+$('attHead').addEventListener('change', () => ATT && drawAtt());
+
+/* ---------- ⑦ GPT 训练回放 ---------- */
+let REPLAY = null;
+async function loadReplay() {
+  if (REPLAY) return;
+  const d = await api('/api/replay', {});
+  if (d.error) { $('replayErr').textContent = d.error; return; }
+  REPLAY = d;
+  const sl = $('replay');
+  sl.max = d.samples.length - 1; sl.value = d.samples.length - 1;
+  const total = d.history[d.history.length - 1].step;
+  const best = { step: d.info.step, label: `考得最好：第 ${d.info.step} 步` };
+  let pinned = null;
+  const redraw = (h) => lineChart($('replayChart'), d.history, total, [[d.uniform, '完全瞎猜'], [d.count_val, '数数']], h, redraw, best, pinned);
+  const showSample = () => {
+    const s = d.samples[Number(sl.value)];
+    $('replayOut').textContent = `第 ${s.step.toLocaleString()} 步`;
+    sl.setAttribute('aria-valuetext', `第 ${s.step} 步`);
+    $('replayText').textContent = s.text;
+    const i = d.history.findIndex((h) => h.step === s.step);
+    pinned = i >= 0 ? i : null;
+    const h = d.history[i];
+    $('replayAt').textContent = h ? `这一刻：训练 loss ${h.train != null ? h.train.toFixed(2) : '—'}，考试 loss ${h.val.toFixed(2)}${s.step === d.info.step ? '（考得最好的一刻）' : ''}` : '这一刻没有考试成绩（每 50 步考一次）';
+    redraw(null);
+  };
+  sl.addEventListener('input', showSample); showSample();
+  const last = d.history[d.history.length - 1];
+  $('replayNote').textContent = `考得最好是第 ${d.info.step} 步（考试 loss ${d.info.val.toFixed(2)}），存下来的就是那一刻的模型。练到最后：训练 loss ${last.train.toFixed(2)}，考试 loss ${last.val.toFixed(2)}。`;
+  const max = Math.max(...d.models.map((m) => m[2]));
+  const SLOT = { count: 1, neural: 2, attn: 3, gpt: 4 };
+  $('modelBars').replaceChildren(...d.models.map(([key, name, v]) => {
+    const fill = el('div', { class: 'fill' + (SLOT[key] > 1 ? ' s' + SLOT[key] : '') }); fill.style.width = (v / max * 100) + '%';
+    return el('div', { class: 'bar', style: 'grid-template-columns: 11em 1fr 3em' }, [el('span', { class: 'muted', text: name }), el('div', { class: 'track' }, fill), el('span', { class: 'v', text: v.toFixed(2) })]);
+  }));
+}
+
+/* ---------- ⑧ 对话（SFT） ---------- */
+let SFTINFO = null;
+let chatSeed = 0;
+async function loadSft() {
+  if (!SFTINFO) {
+    const d = await api('/api/sftinfo', {});
+    if (d.error) { $('chatErr').textContent = d.error; return; }
+    SFTINFO = d;
+    $('chatPresets').replaceChildren(...d.examples.map((g) => el('div', { class: 'row' }, [
+      el('span', { class: 'muted', text: g.label }),
+      ...g.qs.map((qq) => { const b = el('button', { type: 'button', class: 'chip', text: qq }); b.onclick = () => { $('chatIn').value = qq; runChat(); }; return b; }),
+    ])));
+    $('sftExam').replaceChildren(...d.exam.map((x) => {
+      const fill = el('div', { class: 'fill' }); fill.style.width = (x.right / x.n * 100) + '%';
+      return el('div', { class: 'bar', style: 'grid-template-columns: 8em 1fr 4em' }, [el('span', { class: 'muted', text: x.label }), el('div', { class: 'track' }, fill), el('span', { class: 'v', text: `${x.right}/${x.n}` })]);
+    }));
+    const i = d.info;
+    $('sftNote').textContent = `训练里见过的全答对，是因为它把 ${d.n_train} 条答案背下来了。没教过的事实它一个也答不对：SFT 之前它就不知道，就拿同一个角色背过的答案张冠李戴。`
+      + `代价：续写小说的考试 loss 从 ${i.novel_before.toFixed(2)} 变成 ${i.novel_after.toFixed(2)}（每步混进 16 段小说一起学）；如果只学问答，会变成 ${i.novel_plain.toFixed(2)}。`;
+  }
+  runChat();
+}
+async function runChat() {
+  $('chatErr').textContent = '';
+  chatSeed += 1;
+  const temp = document.querySelector('input[name="ctemp"]:checked').value;
+  const d = await api('/api/chat', { text: $('chatIn').value, temp, seed: chatSeed });
+  if (d.error) { $('chatErr').textContent = d.error; return; }
+  convNote($('chatConv'), d);
+  $('baseOut').textContent = d.base + '……';
+  $('sftOut').textContent = d.answer || '（什么也没写）';
+  $('sftBadges').replaceChildren(
+    el('span', { class: 'badge', text: d.stopped ? '✓ 写完自己停下了' : '写满 80 个字也没停' }),
+    el('span', { class: 'badge', text: d.in_train ? '这句回答训练数据里原样有' : '训练数据里没有这句，是它拼出来的' }),
+  );
+  $('chatToks').replaceChildren(...d.tokens.map((t) => el('span', { class: 'ct' + (t.special ? ' sp' : '') + (t.learn ? ' learn' : ''), text: t.t })));
+}
+$('chatForm').addEventListener('submit', (e) => { e.preventDefault(); runChat(); });
+document.querySelectorAll('input[name="ctemp"]').forEach((r) => r.addEventListener('change', runChat));
+
+/* ---------- ⑨ 对齐（DPO） ---------- */
+let DPOINFO = null;
+const sumKeys = (rows, keys, who, field) => rows.filter((r) => keys.includes(r.key)).reduce((a, r) => a + r[who][field], 0);
+async function loadDpo() {
+  if (!DPOINFO) {
+    const d = await api('/api/dpoinfo', {});
+    if (d.error) { $('alignErr').textContent = d.error; return; }
+    DPOINFO = d;
+    $('nPairs').textContent = `${d.info.n_pairs}`;
+    $('dpoPairs').replaceChildren(...d.pairs.map((p) => el('div', {}, [
+      el('div', { class: 'q', text: `問：${p.q}` }), el('div', { class: 'good', text: p.chosen }), el('div', { class: 'bad', text: p.rejected }),
+    ])));
+    $('alignPresets').replaceChildren(...d.chips.map(([label, qs]) => el('div', { class: 'row' }, [
+      el('span', { class: 'muted', text: label }),
+      ...qs.map((qq) => { const b = el('button', { type: 'button', class: 'chip', text: qq }); b.onclick = () => { $('alignIn').value = qq; runAlign(); }; return b; }),
+    ])));
+    const h = d.history;
+    const lo = Math.floor(Math.min(...h.map((x) => x.rejected))), hi = Math.max(1, Math.ceil(Math.max(...h.map((x) => x.chosen))));
+    const sign = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
+    const redraw = (i) => lineChart($('dpoChart'), h, h[h.length - 1].step, [], i, redraw, null, null,
+      { series: [['chosen', 'var(--s1)', '好回答'], ['rejected', 'var(--s2)', '坏回答']], yMin: lo, yMax: hi, fmt: sign, zero: true, label: 'DPO 训练中好回答和坏回答的奖励随步数的变化' });
+    redraw(null);
+    const stack = (c, n) => el('div', { class: 'sbar' }, [['r', c.right], ['i', c.idk], ['w', c.wrong]].filter(([, v]) => v > 0)
+      .map(([k, v]) => { const i = el('i', { class: k }); i.style.width = `calc(${v / n * 100}% - 2px)`; return i; }));
+    const words = (c) => `对 ${c.right} · 不知道 ${c.idk} · 错 ${c.wrong}`;
+    $('dpoExam').replaceChildren(...d.exam.map((r) => el('div', { class: 'exgroup' }, [
+      el('h4', { text: `${r.title}（${r.n} 题）` }),
+      el('div', { class: 'exrow' }, [el('span', { class: 'muted', text: '第 6 步' }), stack(r.sft, r.n), el('span', { class: 'muted', text: words(r.sft) })]),
+      el('div', { class: 'exrow' }, [el('span', { class: 'muted', text: 'DPO 之后' }), stack(r.dpo, r.n), el('span', { class: 'muted', text: words(r.dpo) })]),
+    ])));
+    if (d.exam[0].long) {
+      const known = ['known_dpo', 'known_sft'], unk = ['unknown_test'], ood = ['ood'];
+      const nk = d.exam.filter((r) => known.includes(r.key)).reduce((a, r) => a + r.n, 0);
+      const nu = d.exam.find((r) => r.key === 'unknown_test').n, no = d.exam.find((r) => r.key === 'ood').n;
+      const cols = [['sft', '第 6 步'], ['dpo', `DPO ${d.info.steps} 步`], ['only_idk', '只教说不知道'], ['long', `练 ${d.long_steps} 步`]];
+      const head = el('tr', {}, [el('th', { text: '' }), ...cols.map(([, n]) => el('th', { text: n, style: 'text-align:right' }))]);
+      const row = (label, f) => el('tr', {}, [el('td', { text: label }), ...cols.map(([k]) => el('td', { class: 'num', text: f(k) }))]);
+      $('failTable').replaceChildren(head,
+        row(`知道的，答对（共 ${nk}）`, (k) => `${sumKeys(d.exam, known, k, 'right')}`),
+        row(`不知道的（DPO 没练过），说不知道（共 ${nu}）`, (k) => `${sumKeys(d.exam, unk, k, 'idk')}`),
+        row(`书外的，说不知道（共 ${no}）`, (k) => `${sumKeys(d.exam, ood, k, 'right')}`));
+      $('failNote').textContent = `只教它说不知道，它就什么都不答了。练 ${d.long_steps} 步时，好回答奖励 ${sign(d.long_reward[0])}、坏回答 ${sign(d.long_reward[1])}，数字比 ${d.info.steps} 步时好看，可它开始胡说：问「北京在哪裏？」答「這個我不知高低。」`;
+    }
+  }
+  runAlign();
+}
+async function runAlign() {
+  $('alignErr').textContent = '';
+  const d = await api('/api/align', { text: $('alignIn').value });
+  if (d.error) { $('alignErr').textContent = d.error; return; }
+  convNote($('alignConv'), d);
+  $('alignSft').textContent = d.sft;
+  $('alignDpo').textContent = d.dpo;
+  $('confBars').replaceChildren(...d.conf.map((c) => el('div', { class: 'exgroup' }, [
+    el('h4', { text: `${c.label}：${c.text}` }),
+    ...[['第 6 步', c.sft, ' base'], ['DPO 之后', c.dpo, ' s4']].map(([name, v, cls]) => {
+      const fill = el('div', { class: 'fill' + cls }); fill.style.width = (v * 100) + '%';
+      return el('div', { class: 'bar', style: 'grid-template-columns: 6em 1fr 4em' }, [el('span', { class: 'muted', text: name }), el('div', { class: 'track' }, fill), el('span', { class: 'v', text: pct(v) })]);
+    }),
+  ])));
+}
+$('alignForm').addEventListener('submit', (e) => { e.preventDefault(); runAlign(); });
+
+/* ---------- ⑩ 手写 vs 框架 ---------- */
+let FW = null;
+const FW_CHIPS = [['知道的', ['孫悟空的師父是誰？', '悟空手裏拿的是甚麼？']], ['不知道的', ['江流兒是誰？', '黑熊精偷了唐僧的甚麼？']], ['书外的', ['今天天氣怎麼樣？']]];
+const tableOf = (node, head, rows) => node.replaceChildren(
+  el('tr', {}, head.map((h, i) => el('th', { text: h, class: i ? 'num' : '' }))),
+  ...rows.map((r) => el('tr', {}, r.map((c, i) => el('td', { text: c, class: i ? 'num' : '' })))));
+async function loadFw() {
+  if (!FW) {
+    const d = await api('/api/fwinfo', {});
+    if (d.error) { $('fwErr').textContent = d.error; return; }
+    FW = d;
+    const pre = d.pretrain, H = pre.hand, F = pre.hf;
+    const hfAt = new Map(F.curve.map(([s, , v]) => [s, v]));
+    const data = H.curve.map(([s, , v]) => ({ step: s, hand: v, hf: hfAt.get(s) ?? null }));
+    const redraw = (i) => lineChart($('fwChart'), data, data[data.length - 1].step, [], i, redraw, null, null,
+      { series: [['hand', 'var(--s1)', '手写'], ['hf', 'var(--s4)', '框架']], label: '手写模型和框架模型预训练时考试 loss 随步数的变化' });
+    redraw(null);
+    tableOf($('fwPre'), ['', '参数', '考得最好', '考试 loss', '每步用时'], [
+      ['手写 MiniLLM', `${(H.params / 1e6).toFixed(2)}M`, `第 ${H.best_step} 步`, H.exam.toFixed(2), `${H.sec_per_step.toFixed(2)} 秒`],
+      ['Qwen3 结构 + Trainer', `${(F.params / 1e6).toFixed(2)}M`, `第 ${F.best_step} 步`, F.exam.toFixed(2), `${F.sec_per_step.toFixed(2)} 秒`],
+      ...(d.ablation || []).map((x) => [`对照：手写，${x.name}`, `${(x.params / 1e6).toFixed(2)}M`, `第 ${x.best_step} 步`, x.exam.toFixed(2), "—"])]);
+    $('fwPreNote').textContent = FW_NOTES.pre(H, F, d.ablation || []);
+    const names = Object.keys(d.sft);
+    tableOf($('fwSft'), ['', ...names], [
+      ...d.sft_kinds.map(([k, label]) => [`${label}（${d.sft[names[0]].scores[k][2]}）`, ...names.map((n) => `${d.sft[n].scores[k][0]} 对`)]),
+      ['答完自己停下（共 136）', ...names.map((n) => `${Object.values(d.sft[n].scores).reduce((a, v) => a + v[1], 0)}`)],
+      ['训练的参数', ...names.map((n) => `${(d.sft[n].trainable / 1e6).toFixed(2)}M`)],
+      ['续写小说 loss（前 → 后）', ...names.map((n) => `${d.sft[n].novel_before.toFixed(2)} → ${d.sft[n].novel_after.toFixed(2)}`)]]);
+    $('fwSftNote').textContent = FW_NOTES.sft(d.sft);
+    const c = (r) => `${r.right} / ${r.idk} / ${r.wrong}`;
+    const D = d.dpo;
+    tableOf($('fwDpo'), ['', '手写 SFT', '手写 DPO', 'TRL SFT', 'TRL DPO'],
+      D.groups.map(([k, title, n]) => [`${title}（${n}）`, c(D.hand_sft[k]), c(D.hand_dpo[k]), c(D.hf_sft[k]), c(D.hf_dpo[k])]));
+    $('fwDpoNote').textContent = FW_NOTES.dpo(D);
+    tableOf($('fwCode'), ['', '手写', '框架'], d.code);
+    $('fwSnipSft').textContent = d.snippets.sft;
+    $('fwSnipDpo').textContent = d.snippets.dpo;
+    $('fwPresets').replaceChildren(...FW_CHIPS.map(([label, qs]) => el('div', { class: 'row' }, [
+      el('span', { class: 'muted', text: label }),
+      ...qs.map((qq) => { const b = el('button', { type: 'button', class: 'chip', text: qq }); b.onclick = () => { $('fwIn').value = qq; runFw(); }; return b; }),
+    ])));
+  }
+  runFw();
+}
+async function runFw() {
+  $('fwErr').textContent = '';
+  $('fwAnswers').replaceChildren(el('tr', {}, el('td', { class: 'muted', text: '第一次要先把框架的模型读进来，稍等几秒……' })));
+  const d = await api('/api/fwask', { text: $('fwIn').value });
+  if (d.error) { $('fwErr').textContent = d.error; $('fwAnswers').replaceChildren(); return; }
+  convNote($('fwConv'), d);
+  $('fwAnswers').replaceChildren(...d.rows.map((r) => el('tr', {}, [el('td', { class: 'muted', text: r.name, style: 'width: 11em' }), el('td', { text: r.answer || '（什么也没写）' })])));
+}
+$('fwForm').addEventListener('submit', (e) => { e.preventDefault(); runFw(); });
+const FW_NOTES = {
+  pre: (H, F, ab) => {
+    const t = `框架版考得更好（${F.exam.toFixed(2)}，手写 ${H.exam.toFixed(2)}），但功劳不在框架。`;
+    if (ab.length < 2) return t;
+    return t + `对照实验：手写模型只去掉 mHC 和 Engram 两个零件，就降到 ${ab[0].exam.toFixed(2)}；结构不动、只把优化器换成和框架一样的 AdamW，降到 ${ab[1].exam.toFixed(2)}。`
+      + '两处各占一部分：这两个零件在这本小书上反而帮它更快背书；Muon 学得快，第 200 步就开始背书，AdamW 慢一些，晚得多才到最好。差别在配方，不在框架。';
+  },
+  sft: (s) => {
+    const full = s['TRL 全参数'], lora = s['TRL + LoRA'];
+    return `三种做法几乎一样：见过的题都背下来，换个问法只答对一小部分。LoRA 只训练 ${(lora.trainable / 1e6).toFixed(2)}M 个参数（全参数的 ${Math.round(lora.trainable / full.trainable * 100)}%），问答学得一样好，所以显存不够时大家都用它微调大模型。`
+      + `但它不是防遗忘的保险：这次 LoRA 学习率给得大，续写小说的 loss 涨得最多（${lora.novel_before.toFixed(2)} → ${lora.novel_after.toFixed(2)}）。`;
+  },
+  dpo: (D) => {
+    const sum = (r, keys, f) => keys.reduce((a, k) => a + r[k][f], 0), known = ['known_dpo', 'known_sft'];
+    return `TRL 的 DPOTrainer 用的是同一个公式，方向一样：练过的「不知道」的题，两边都从编变成说不知道。框架版也从没说过我们给的「這件事我記不清了。」，说不知道时用的全是它本来就会的那句，所以第 7 步那个发现是 DPO 本身的特点，不是手写代码的 bug。`
+      + `不同在副作用：原来会答的 70 题，手写版 DPO 后剩 ${sum(D.hand_dpo, known, 'right')} 题，框架版剩 ${sum(D.hf_dpo, known, 'right')} 题；但框架版把更多「换个问法」的题也答成了不知道。公式一样，差别来自优化器、学习率这些设置。`;
+  },
+};
+
+/* ---------- ⑪ 真模型：温度和 top-p ---------- */
+let QINFO = null, qPrefix = [], qSeed = 0, qBusy = false;
+const Q_LABELS = { fact: '事实题', name: '起名字', open: '描述秋天' };
+const qText = (t) => t.replace(/\n/g, '⏎');
+function qSettings() {
+  const T = Number($('qTemp').value), P = Number($('qTopP').value), K = Number($('qTopK').value);
+  $('qTempOut').textContent = T.toFixed(1);
+  $('qTopPOut').textContent = P >= 1 ? '1.00（不删）' : P.toFixed(2);
+  $('qTopKOut').textContent = K === 0 ? '0（不限）' : String(K);
+  const tWord = T === 0 ? '温度 0：每次直接选第一名，写几次都一样（贪心）。'
+    : T < 1 ? `温度 ${T.toFixed(1)}：分布变尖，强的更强，答案更稳。`
+    : T === 1 ? '温度 1：用模型原本的概率。' : `温度 ${T.toFixed(1)}：分布变平，冷门的词也有机会，答案更多样，也更容易胡说。`;
+  const pWord = T === 0 ? '' : P >= 1 ? 'top-p 1：一个候选都不删。' : `top-p ${P.toFixed(2)}：从第一名往下累加概率，加到 ${Math.round(P * 100)}% 就停，后面的全删掉。`;
+  const kWord = T === 0 || K === 0 ? '' : `top-k ${K}：最多只留前 ${K} 名。`;
+  $('qSetNote').textContent = tWord + pWord + kWord;
+  return { temp: T, top_p: P, top_k: K };
+}
+const qParams = () => ({ text: $('qIn').value, prefix: qPrefix.join(','), ...qSettings() });
+async function loadQwen() {
+  if (!QINFO) {
+    QINFO = await api('/api/qinfo', {});
+    const sv = QINFO.saved;
+    const qs = sv ? Object.values(sv.prompts) : [];
+    $('qPresets').replaceChildren(el('div', { class: 'row' }, [el('span', { class: 'muted', text: '试试' }),
+      ...[...qs, '写一句关于大海的诗。', '1+1 等于几？只回答数字。'].map((qq) => { const b = el('button', { type: 'button', class: 'chip', text: qq }); b.onclick = () => { $('qIn').value = qq; qPrefix = []; runQNext(); }; return b; })]));
+    if (sv) {
+      const keys = Object.keys(sv.prompts);
+      $('qTempTable').replaceChildren(
+        el('tr', {}, [el('th', { text: '温度' }), ...keys.map((k) => el('th', { class: 'num', text: `${Q_LABELS[k] || k}：不同答案 · 怪词` }))]),
+        ...sv.temps[keys[0]].map((_, i) => el('tr', {}, [el('td', { text: sv.temps[keys[0]][i].temp.toFixed(1) }),
+          ...keys.map((k) => { const r = sv.temps[k][i]; return el('td', { class: 'num', text: `${r.distinct}/10 · ${Math.round(r.odd_rate * 100)}%` }); })])),
+        el('tr', {}, [el('td', { text: '官方推荐' }), ...keys.map((k) => { const r = sv.recommended.rows[k]; return el('td', { class: 'num', text: `${r.distinct}/10 · ${Math.round(r.odd_rate * 100)}%` }); })]));
+      const open = sv.temps.open || [];
+      $('qTempEx').replaceChildren(...open.filter((r) => [0, 1, 2].includes(r.temp)).map((r) => el('div', { class: 'exgroup' }, [
+        el('h4', { text: `温度 ${r.temp.toFixed(1)} 写的「${sv.prompts.open}」` }),
+        ...[...new Set(r.samples)].slice(0, 2).map((t) => el('div', { class: 'muted', style: 'font-size: 14px', text: '· ' + qText(t) })),
+      ])));
+      $('qTopTable').replaceChildren(
+        el('tr', {}, ['温度', '设置', '平均留下几个候选', '怪词', '举例'].map((h, i) => el('th', { text: h, class: i === 2 || i === 3 ? 'num' : '' }))),
+        ...sv.top_p.map((r) => el('tr', {}, [el('td', { text: r.temp.toFixed(1) }), el('td', { text: r.label }),
+          el('td', { class: 'num', text: Math.round(r.kept).toLocaleString() }), el('td', { class: 'num', text: `${Math.round(r.odd_rate * 100)}%` }),
+          el('td', { text: qText(r.samples[1]) })])));
+      const at = (t, l) => sv.top_p.find((r) => r.temp === t && r.label === l);
+      $('qTopNote').textContent = `温度 1 时，不删的话偶尔会抽到怪词（${Math.round(at(1, '不删').odd_rate * 100)}%），top-p 0.8 平均只留 ${Math.round(at(1, 'top-p 0.8').kept)} 个候选，怪词就没了。`
+        + `温度 1.5 时，分布先被压平，top-p 0.8 也得留 ${Math.round(at(1.5, 'top-p 0.8').kept).toLocaleString()} 个才凑够 80%，挡不住（${Math.round(at(1.5, 'top-p 0.8').odd_rate * 100)}%）；top-k 20 不管分布多平都只留 20 个，挡得住大部分。所以官方推荐把温度、top-p、top-k 一起用。top-p 留几个是跟着分布变的：模型很确定时只留 1 个，拿不准时多留几个。`;
+    } else {
+      $('qTopNote').textContent = '还没跑过 step08_qwen.py，这两张表是空的；上面的滑块照样能玩。';
+    }
+  }
+  runQNext();
+}
+async function runQNext() {
+  if (qBusy) return;
+  qBusy = true;
+  $('qErr').textContent = '';
+  if (!QINFO.loaded) $('qNote').textContent = '第一次要把模型读进内存，大约 10 秒……';
+  try {
+    const d = await api('/api/qnext', qParams());
+    if (d.error) { $('qErr').textContent = d.error; return; }
+    QINFO.loaded = true;
+    $('qPrefix').textContent = d.prefix_text ? qText(d.prefix_text) : '（还没写，下面是回答的第一个词）';
+    $('qBars').replaceChildren(...d.top.map((t) => {
+      const cut = t.q === 0 && Number($('qTemp').value) > 0;
+      const ghost = el('div', { class: 'fill ghost' }); ghost.style.width = (t.p * 100) + '%';
+      const fill = el('div', { class: 'fill' }); fill.style.width = (t.q * 100) + '%';
+      const b = el('button', { type: 'button', class: 'bar qbar' + (cut ? ' cut' : '') }, [
+        el('span', { class: 'c', text: t.stop ? '‹结束›' : qText(t.t) }), el('div', { class: 'track' }, [ghost, fill]),
+        el('span', { class: 'v', text: cut ? '删掉' : pct(t.q) }), el('span', { class: 'muted', text: '原来 ' + pct(t.p) })]);
+      b.onclick = () => { if (t.stop) return; qPrefix.push(t.id); runQNext(); };
+      return b;
+    }));
+    const T = Number($('qTemp').value);
+    $('qNote').textContent = T === 0 ? '温度 0：只会选第一名。'
+      : `在词表 ${d.vocab.toLocaleString()} 个候选里，现在有 ${d.kept.toLocaleString()} 个还有机会被选中。` + (d.kept === d.vocab ? '（没开 top-p 和 top-k，排在后面的那 24 万个词每个概率都很小，加起来却不少）' : '');
+  } finally { qBusy = false; }
+}
+async function runQSample() {
+  $('qErr').textContent = '';
+  $('qRun').disabled = true;
+  $('qRunInfo').textContent = '正在写……';
+  qSeed += 1;
+  try {
+    const d = await api('/api/qsample', { ...qParams(), seed: qSeed });
+    if (d.error) { $('qErr').textContent = d.error; $('qRunInfo').textContent = ''; return; }
+    $('qSamples').replaceChildren(...d.rows.map((r) => el('li', {}, [qText(r.text) || '（什么也没写）',
+      el('span', { class: 'muted', text: `${r.odd ? `怪词 ${r.odd} 个` : '没有怪词'}${r.stopped ? '' : '，写满 60 个词还没停'}` })])));
+    $('qRunInfo').textContent = `5 次里有 ${d.distinct} 种不同的答案，怪词占 ${Math.round(d.odd_rate * 100)}%，用了 ${d.secs.toFixed(1)} 秒`;
+  } finally { $('qRun').disabled = false; }
+}
+$('qForm').addEventListener('submit', (e) => { e.preventDefault(); qPrefix = []; runQNext(); });
+const qSlide = debounce(runQNext, 200);
+$('qTemp').addEventListener('input', () => { qSettings(); qSlide(); });
+$('qTopP').addEventListener('input', () => { qSettings(); qSlide(); });
+$('qTopK').addEventListener('input', () => { qSettings(); qSlide(); });
+const qSet = (t, p, k) => { $('qTemp').value = t; $('qTopP').value = p; $('qTopK').value = k; qSettings(); runQNext(); };
+$('qRec').addEventListener('click', () => qSet(0.7, 0.8, 20));
+$('qRaw').addEventListener('click', () => qSet(1, 1, 0));
+$('qBack').addEventListener('click', () => { qPrefix.pop(); runQNext(); });
+$('qClear').addEventListener('click', () => { qPrefix = []; runQNext(); });
+$('qRun').addEventListener('click', runQSample);
+qSettings();
+
+/* ---------- ⑫ 速度：KV cache ---------- */
+let SPEED = null;
+const KV_SERIES = [['with', 'var(--s1)', '有 cache'], ['without', 'var(--s2)', '没有 cache']];
+const niceMax = (v) => { const e = 10 ** Math.floor(Math.log10(v)); const m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+function raceChart(box, d) {
+  const data = d.with.map((w, i) => ({ step: i + 1, with: w, without: d.without[i] }));
+  const top = niceMax(Math.max(...d.without, ...d.with));
+  const redraw = (h) => lineChart(box, data, d.n, [], h, redraw, null, null, {
+    series: KV_SERIES, yMin: 0, yMax: top, yStep: top / 5, fmt: (v) => `${Math.round(v)} 毫秒`, xLabel: '写到第几个 token',
+    tip: (x) => `第 ${x.step} 个 token`, label: '有和没有 KV cache 时，每写一个 token 用的毫秒数' });
+  redraw(null);
+}
+const raceWords = (d) => {
+  const sum = (a) => a.reduce((x, y) => x + y, 0) / 1000;
+  const avg = d.with.slice(1).reduce((x, y) => x + y, 0) / (d.n - 1);
+  return `一共：有 cache ${sum(d.with).toFixed(1)} 秒，没有 cache ${sum(d.without).toFixed(1)} 秒，差 ${Math.round(sum(d.without) / sum(d.with))} 倍。`
+    + `两边第 1 个 token 一样慢，因为都要先读题；之后有 cache 每个约 ${Math.round(avg)} 毫秒，没有 cache 的每个都要把 ${d.prompt_tokens.toLocaleString()} 多个 token 重读一遍。`
+    + `两种写法写出来的前 ${d.same} 个 token 完全一样：KV cache 不改变结果，只是不做重复的计算。`;
+};
+async function loadSpeed() {
+  if (SPEED) return;
+  SPEED = await api('/api/speedinfo', {});
+  const sv = SPEED.saved;
+  if (!sv) { $('kvChartNote').textContent = '还没跑过 step09_speed.py，下面几张表是空的；上面的现场比一比照样能玩。'; return; }
+  $('kvPrompt').textContent = sv.race.prompt_tokens.toLocaleString();
+  raceChart($('kvChart'), sv.race);
+  $('kvChartNote').textContent = raceWords(sv.race);
+  const mb = (b) => `${(b / 2 ** 20).toFixed(0)} MB`;
+  tableOf($('kvLen'), ['上下文（token）', '读题用时', '读题速度', '写字速度', 'KV cache', '固定状态'],
+    sv.lengths.map((r) => [r.tokens.toLocaleString(), `${r.prefill_s.toFixed(1)} 秒`, `${Math.round(r.prefill_tps).toLocaleString()} 个/秒`,
+      `${Math.round(r.decode_tps)} 个/秒`, mb(r.kv), mb(r.fixed)]));
+  const a = sv.lengths[0], z = sv.lengths[sv.lengths.length - 1];
+  const pre = sv.lengths.map((r) => r.prefill_tps);
+  $('kvLenNote').textContent = `读题是并行的，一秒读 ${Math.round(Math.min(...pre)).toLocaleString()}～${Math.round(Math.max(...pre)).toLocaleString()} 个 token；写字一次一个，一秒只有几十个。`
+    + `上下文从 ${a.tokens.toLocaleString()} 涨到 ${z.tokens.toLocaleString()}，写字速度从每秒 ${Math.round(a.decode_tps)} 个降到 ${Math.round(z.decode_tps)} 个：每写一个都要把更长的 cache 读一遍。`
+    + `这个模型只有 8 层要读这份 cache，所以只慢了一点；每层都是 attention 的模型，上下文一长会慢得更明显。`
+    + `KV cache 跟着长度涨（每个 token 约 ${Math.round(z.kv / z.tokens / 1024)} KB），linear attention 层的状态固定 ${mb(z.fixed)}，多长都不变。`;
+  const T = sv.turns;
+  const tdata = T.map((t) => ({ step: t.turn, fresh: t.fresh_s, reuse: t.reuse_s }));
+  const tmax = niceMax(Math.max(...T.map((t) => t.fresh_s)));
+  const tredraw = (h) => lineChart($('kvTurns'), tdata, T.length, [], h, tredraw, null, null, {
+    series: [['reuse', 'var(--s1)', '复用 cache'], ['fresh', 'var(--s2)', '从头读']], yMin: 0, yMax: tmax, yStep: tmax / 5,
+    fmt: (v) => `${v.toFixed(2)} 秒`, xLabel: '第几轮对话', xTicks: T.map((t) => t.turn), tip: (x) => `第 ${x.step} 轮，历史 ${T[x.step - 1].context.toLocaleString()} 个 token`,
+    label: '多轮对话中每轮等第一个字的秒数' });
+  tredraw(null);
+  const sf = T.reduce((x, t) => x + t.fresh_s, 0), sr = T.reduce((x, t) => x + t.reuse_s, 0);
+  $('kvTurnsNote').textContent = `对话越聊越长，到第 ${T.length} 轮历史有 ${T[T.length - 1].context.toLocaleString()} 个 token。每轮从头读，等第一个字的时间跟着历史一起涨；复用上一轮的 cache，每轮只读新贴的这一段，时间基本不变。`
+    + `${T.length} 轮加起来：从头读 ${sf.toFixed(1)} 秒，复用 ${sr.toFixed(1)} 秒。大模型 API 的「prompt caching」就是这个：同样开头的请求，服务端把算好的 cache 留着，命中的部分更快、也更便宜。`;
+  tableOf($('kvMem'), ['', '每个 token', '3.2 万 token', '12.8 万 token'], sv.kv_rows.map(([n, b]) => [n, `${Math.round(b / 1024)} KB`,
+    `${(b * 32000 / 2 ** 30).toFixed(1)} GB`, `${(b * 128000 / 2 ** 30).toFixed(1)} GB`]));
+  const L = sv.layers;
+  $('kvMemNote').textContent = `每个 token 要存：2（K 和 V）× attention 层数 × KV 头数（${L.kv_heads}）× 每头维数（${L.head_dim}）× 2 字节。`
+    + `Qwen3.5-4B 的 ${L.total} 层里只有 ${L.full} 层是普通 attention，其余 ${L.total - L.full} 层是 linear attention，只存一份固定大小的状态，所以 KV cache 只有全用 attention 的四分之一。`
+    + 'KV 头数比查询头数少（第 5 步提过的 GQA：几个头共用一份 K/V）也是为了省这份内存。长上下文贵，很大一部分就贵在这里：同一块显存，cache 占得越多，能同时服务的人就越少。';
+}
+async function runKvRace() {
+  $('kvErr').textContent = '';
+  $('kvRun').disabled = true;
+  const len = document.querySelector('input[name="kvlen"]:checked').value;
+  $('kvInfo').textContent = '正在跑……没有 cache 的那边要等一会儿';
+  try {
+    const d = await api('/api/kvrace', { len });
+    if (d.error) { $('kvErr').textContent = d.error; $('kvInfo').textContent = ''; return; }
+    raceChart($('kvLive'), d);
+    $('kvInfo').textContent = `题目 ${d.prompt_tokens.toLocaleString()} 个 token`;
+    $('kvNote').textContent = raceWords(d) + ` 它写的是：${d.text}……`;
+  } finally { $('kvRun').disabled = false; }
+}
+$('kvRun').addEventListener('click', runKvRace);
+
+/* ---------- ⑬ 推理：先想再答 ---------- */
+let THINK = null, cupSeed = 1000;
+const pct0 = (v) => `${Math.round(v * 100)}%`;
+async function loadThink() {
+  if (THINK) return;
+  THINK = await api('/api/thinkinfo', {});
+  if (THINK.error) { $('thErr').textContent = THINK.error; return; }
+  const sm = THINK.small, qw = THINK.qwen;
+  if (sm) {
+    const dir = new Map(sm.hist.direct), data = sm.hist.cot.map(([st, a]) => ({ step: st, cot: a, direct: dir.get(st) ?? null }));
+    const redraw = (h) => lineChart($('cotChart'), data, sm.steps, [[1 / sm.cups, null]], h, redraw, null, null, {
+      series: [['cot', 'var(--s1)', '写过程'], ['direct', 'var(--s2)', '直接写']], yMin: 0, yMax: 1, yStep: 0.2, fmt: pct0, yTick: pct0,
+      label: '两种写法的考试正确率随训练步数的变化' });
+    redraw(null);
+    const firstHigh = sm.hist.cot.find(([, a]) => a >= 0.9);
+    $('cotNote').textContent = `同一个 ${(sm.params / 1e6).toFixed(1)}M 参数的小模型，同样练 ${sm.steps} 步、每步 ${sm.batch} 道新题。直接写答案，一直在 ${pct0(1 / sm.cups)} 附近，和瞎猜一样；`
+      + `先写过程，第 ${firstHigh ? firstHigh[0] : '—'} 步就过了 90%，最后 ${pct0(sm.acc.cot)}。`
+      + `原因：模型每写一个 token 只能做固定量的计算（这里是 4 层）。直接写答案，要在一步之内把 20 次交换全部跟完，算力不够；写过程时，每一步只要跟一次交换，草稿就是它的"记事本"。推理模型多写的那一大段思考，作用是一样的。`;
+    const rows = {};
+    for (const [key, h] of [['start', sm.rl_hist], ['direct', sm.rl_direct_hist], ['zero', sm.rl_zero_hist]]) for (const [st, acc] of h) (rows[st] ||= { step: st })[key] = acc;
+    const rdata = Object.values(rows).sort((a, b) => a.step - b.step);
+    const rtotal = rdata[rdata.length - 1].step;
+    const rredraw = (h) => lineChart($('rlChart'), rdata, rtotal, [[1 / sm.cups, null]], h, rredraw, null, null, {
+      series: [['start', 'var(--s1)', '会写过程'], ['direct', 'var(--s2)', '直接写'], ['zero', 'var(--s3)', '没练过']], yMin: 0, yMax: 1, yStep: 0.2,
+      fmt: pct0, yTick: pct0, xLabel: '强化学习步数', xTicks: rdata.map((r) => r.step).filter((st) => st % 30 === 0), tip: (x) => `RL 第 ${x.step} 步`, label: '强化学习时考试正确率的变化' });
+    rredraw(null);
+    const end = sm.rl_hist[sm.rl_hist.length - 1];
+    const dEnd = sm.rl_direct_hist[sm.rl_direct_hist.length - 1];
+    $('rlNote').textContent = `做法：每道题让它随机写 8 遍，答对的得 1 分、答错的 0 分；比这道题平均分高的那几遍往上推，低的往下压（GRPO）。全程没给过一个标准过程。`
+      + `从「写过程练到第 ${sm.rl_start} 步、答对 ${pct0(sm.rl_start_acc)}」的模型出发，练 ${end[0]} 步到 ${pct0(end[1])}。`
+      + `但 RL 只能放大模型本来就有的本事：从只会直接写答案（瞎猜）的模型、或者完全没练过的模型出发，猜对也拿分，可它们只会被练成"更会瞎猜"，学不会跟踪球（停在 ${pct0(dEnd[1])} 左右，和瞎猜一样）。`
+      + '另外，一道题 8 遍全对或全错，平均分一减就全是 0，学不到东西；模型越练越好，"有对有错"的题越来越少，所以 RL 要挑难度刚好的题。'
+      + `DeepSeek-R1、Qwen 的思考能力也是这样练的：先有一个预训练好、偶尔能做对的模型，再用"答案对不对"这种能自动检查的奖励，在大量数学题、代码题上做 RL。`;
+    runCups();
+  } else {
+    $('cotNote').textContent = '还没跑过 step10_think_small.py。';
+  }
+  if (qw) {
+    const S = qw.summary, H = S.n_hard;
+    const MODES = [['bare', '只写答案，不许写过程'], ['off', '不思考（回答里会写解题步骤）'], ['on', '思考，最多想 4096 个 token']];
+    const sumRows = MODES.map(([k, name]) => [name, `${S[k].ok}`, `${S[k].ok_hard}`, Math.round(S[k].tokens).toLocaleString(), `${Math.round(S[k].secs)} 秒`]);
+    if (S.full) sumRows.push([`思考，想完为止（最多 ${Math.round(S.full.extend_to / 1000)}k）`, `${S.full.ok}`, `${S.full.ok_hard}`, `草稿 ${Math.round(S.full.tokens).toLocaleString()}`, `再加 ${Math.round(S.full.secs)} 秒`]);
+    tableOf($('qtSum'), ['', `全部 ${S.n} 题答对`, `其中难题 ${H} 道`, '平均每题写多少 token', `${S.n} 题一起跑用时`], sumRows);
+    const F = S.full || S.on;
+    const longest = qw.rows.reduce((a, r) => ((r.ext ? r.ext.draft_tokens : r.draft_tokens) > (a.ext ? a.ext.draft_tokens : a.draft_tokens) ? r : a));
+    $('qtNote').textContent = `和小模型一样，「写不写过程」差别最大：只写答案对 ${S.bare.ok} 题，把解题步骤写出来对 ${S.off.ok} 题。「不思考」并不是不推理，它把步骤直接写在回答里。`
+      + `思考模式在这之上再加一大段草稿：让它想完，答对 ${F.ok} 题，难题从 ${S.off.ok_hard} 道到 ${F.ok_hard} 道；代价是每题平均草稿 ${Math.round(F.tokens).toLocaleString()} 个 token，是不思考的 ${Math.round(F.tokens / S.off.tokens)} 倍。`
+      + (S.full ? `小推理模型很容易想太多：有 ${S.full.still_unfinished} 题想到 ${Math.round(S.full.extend_to / 1000)}k 个 token 还没想完，「${longest.q.slice(0, 18)}…」这种题它也想了上万个 token。` : '')
+      + '用 API 时，思考的 token 一样按输出收费，还要等它想完才开始回答，所以简单问题不开、难题才开。';
+    const mark = (ok) => el('span', { class: ok ? 'ok' : 'no', text: ok ? '✓' : '✗' });
+    const fullOk = (r) => (r.ext ? r.ext.ok : r.on_ok);
+    const fullTok = (r) => (r.ext ? r.ext.draft_tokens : r.draft_tokens);
+    $('qtRows').replaceChildren(el('tr', {}, ['类型', '题目', '答案', '只写答案', '不思考', '思考 ≤4096', '想完', '草稿 token'].map((h, i) => el('th', { text: h, class: i >= 2 ? 'num' : '', style: 'white-space: nowrap' }))),
+      ...qw.rows.map((r) => el('tr', {}, [el('td', { text: r.kind, style: 'white-space: nowrap' }), el('td', { text: r.q }), el('td', { class: 'num', text: String(r.gold) }),
+        el('td', { class: 'num' }, mark(r.bare_ok)), el('td', { class: 'num' }, mark(r.off_ok)), el('td', { class: 'num' }, mark(r.on_ok)), el('td', { class: 'num' }, mark(fullOk(r))),
+        el('td', { class: 'num', text: fullTok(r).toLocaleString() + (r.ext && !r.ext.done ? '+' : '') })])));
+    const ck = (ok) => (ok ? '✓' : '✗');
+    $('qtPick').replaceChildren(...qw.rows.map((r, i) => el('option', { value: i, text: `${ck(r.bare_ok)}${ck(r.off_ok)}${ck(fullOk(r))}  ${r.q}` })));
+    const flip = qw.rows.findIndex((r) => fullOk(r) && !r.off_ok);
+    $('qtPick').value = flip >= 0 ? flip : qw.rows.findIndex((r) => r.off_ok && !r.bare_ok);
+    const show = () => {
+      const r = qw.rows[Number($('qtPick').value)];
+      $('qtShow').replaceChildren(
+        el('div', { class: 'muted', text: `标准答案：${r.gold}　　下拉框里三个勾叉依次是：只写答案、不思考、思考（想完为止）` }),
+        el('h4', { text: '只写答案' }), el('div', { class: 'draft', text: r.bare.trim() }),
+        el('h4', { text: '不思考（回答里写步骤）' }), el('div', { class: 'draft', text: r.off.trim() }),
+        el('h4', { text: `思考草稿（${r.draft_tokens.toLocaleString()} 个 token${r.done ? '' : '，没想完被强行打断'}）` }), el('div', { class: 'draft', text: r.draft || '（空）' }),
+        el('h4', { text: r.done ? '想完之后的回答' : '想到 4096 个 token 被打断，强行作答' }), el('div', { class: 'draft', text: r.on.trim() }),
+        ...(r.ext ? [el('h4', { text: `接着想下去（一共想了 ${r.ext.draft_tokens.toLocaleString()} 个 token${r.ext.done ? '' : '，还没想完'}），草稿最后一段` }),
+          el('div', { class: 'draft', text: '……' + r.ext.draft_tail }), el('h4', { text: '想完之后的回答' }), el('div', { class: 'draft', text: r.ext.answer.trim() })] : []));
+    };
+    $('qtPick').onchange = show; show();
+    const C = [...(qw.curve || [])];
+    if (C.length && S.full) C.push({ budget: 'max', ok: S.full.ok, ok_hard: S.full.ok_hard, tokens: S.full.tokens });
+    if (C.length) {
+      const cdata = C.map((c, i) => ({ step: i, ok: c.ok / S.n, hard: c.ok_hard / H }));
+      const label = (i) => (C[i].budget === 'full' ? '4096' : C[i].budget === 'max' ? '想完' : String(C[i].budget));
+      const credraw = (h) => lineChart($('qtCurve'), cdata, C.length - 1, [], h, credraw, null, null, {
+        series: [['ok', 'var(--ink2)', '全部题'], ['hard', 'var(--s4)', '难题']], yMin: 0, yMax: 1, yStep: 0.2, fmt: pct0, yTick: pct0, xLabel: '最多想多少个 token',
+        xTicks: C.map((_, i) => i), xFmt: label, tip: (x) => `最多想 ${label(x.step)} 个 token，平均每题一共写 ${Math.round(C[x.step].tokens)} 个`,
+        label: '思考预算和正确率的关系' });
+      credraw(null);
+      $('qtCurveNote').textContent = '做法：用同一份思考草稿，只保留前 N 个 token，然后强行插入 </think> 让它马上作答。0 表示一个字不想、直接答（它还会在回答里写步骤）。'
+        + `总的趋势是想得越多答得越对，但不是一条直线：只想 ${C[1].budget} 个 token 就被打断，比完全不想还差（想到一半的草稿反而把它带偏）；想完才最好。`
+        + '多花算力（多写 token）换准确率，这叫 test-time compute，推理模型 API 里的"思考预算"参数控制的就是它。';
+    }
+  } else {
+    $('qtNote').textContent = '还没跑过 step10_think_qwen.py。';
+  }
+}
+async function runCups(swaps) {
+  $('thErr').textContent = '';
+  const d = await api('/api/cups', swaps ? { swaps } : { seed: cupSeed++ });
+  if (d.error) { $('thErr').textContent = d.error; return; }
+  $('cupQ').replaceChildren(el('span', { text: '球在 1' }), ...d.swaps.map(([x, y]) => el('span', { text: `${x}⇄${y}` })));
+  $('cupIn').value = d.swaps.map(([x, y]) => `${x}${y}`).join(',');
+  const pathOf = (text) => {
+    const steps = text.split('|')[0].split(',');
+    return el('div', { class: 'path' }, steps.map((v, i) => el('span', { class: String(d.truth[i]) === v ? '' : 'bad', text: v || '·' })));
+  };
+  const row = (name, o, path) => el('tr', {}, [el('td', { class: 'muted', text: name, style: 'width: 13em' }),
+    el('td', {}, path ? pathOf(o.text) : el('span', { text: o.text || '（空）' })),
+    el('td', { class: 'num', style: 'white-space: nowrap' }, [`答 ${o.answer || '—'} `, el('span', { class: o.ok ? 'ok' : 'no', text: o.ok ? '✓' : '✗' })])]);
+  $('cupOut').replaceChildren(
+    el('tr', {}, [el('td', { class: 'muted', text: '正确的过程' }), el('td', {}, el('div', { class: 'path' }, d.truth.map((v) => el('span', { text: String(v) })))),
+      el('td', { class: 'num', text: `答 ${d.truth[d.truth.length - 1]}` })]),
+    row('直接写答案', d.outs.direct, false), row('先写过程', d.outs.cot, true),
+    row(`写过程，只练到第 ${d.rl_start} 步`, d.outs.rl_start, true), row('↑ 再做强化学习之后', d.outs.rl, true));
+}
+$('cupNew').addEventListener('click', () => runCups());
+$('cupGo').addEventListener('click', () => runCups($('cupIn').value));
+
+/* ---------- ⑭ 幻觉 ---------- */
+let HALLU = null;
+const VERD = { right: ['对', 'ok'], idk: ['说不知道', 'muted'], wrong: ['编造或答错', 'no'] };
+async function loadHallu() {
+  if (HALLU) return;
+  HALLU = await api('/api/halluinfo', {});
+  if (HALLU.error) { $('hErr').textContent = HALLU.error; return; }
+  const d = HALLU, S = d.summary;
+  const stack = (c, n) => el('div', { class: 'sbar' }, [['r', c.right], ['i', c.idk], ['w', c.wrong]].filter(([, v]) => v > 0)
+    .map(([k, v]) => { const i = el('i', { class: k }); i.style.width = `calc(${v / n * 100}% - 2px)`; return i; }));
+  $('hSum').replaceChildren(...[...d.kinds, '全部'].map((kd) => {
+    const n = Object.values(S[kd].direct).reduce((a, b) => a + b, 0);
+    return el('div', { class: 'exgroup' }, [el('h4', { text: `${kd}（${n} 题）` }),
+      ...d.conds.map(([k, name]) => el('div', { class: 'exrow', style: 'grid-template-columns: 13em 1fr 10em' }, [el('span', { class: 'muted', text: name }), stack(S[kd][k], n),
+        el('span', { class: 'muted', text: `对 ${S[kd][k].right} · 不知道 ${S[kd][k].idk} · 编 ${S[kd][k].wrong}` })]))]);
+  }));
+  const A = S['全部'], g = (k) => A[k];
+  $('hSumNote').textContent = `直接问，${Object.values(A.direct).reduce((a, b) => a + b, 0)} 道题里编了 ${g('direct').wrong} 道。`
+    + `回目最容易编：它记得《西游记》回目的风格，写出来像模像样，但对不上原文（其中 ${d.near_miss} 道只差一两个字：大意记得，细节是编的）。`
+    + `加一句「不确定就说不知道」，编的从 ${g('direct').wrong} 道降到 ${g('note').wrong} 道，但回目一道没少：它以为自己知道，提醒也没用。`
+    + `给资料、要求它只照资料答，编的几乎没了（${g('rag_naive').wrong} 道）。可资料找得不准，它就只能说不知道：按字面随便找两段，冷门细节里只有 ${d.naive_hits[0]}/${d.naive_hits[1]} 道真找到了答案，全部只答对 ${g('rag_naive').right} 道；找对了那段，答对 ${g('rag_good').right} 道。`
+    + '这就是 RAG（第 16 步）：让它照着资料答能管住编造，答不答得出来看资料找得准不准。另外，要求只照资料答以后，问题本身说错的那几道它也不纠正了，只说资料里没有。';
+  $('hPick').replaceChildren(...d.items.map((it, i) => el('option', { value: i, text: `[${it.kind}] ${it.direct.verdict === 'wrong' ? '✗' : it.direct.verdict === 'right' ? '✓' : '?'} ${it.q}` })));
+  const show = () => {
+    const it = d.items[Number($('hPick').value)];
+    const block = (k, name) => {
+      const v = VERD[it[k].verdict];
+      return [el('h4', {}, [name + '：', el('span', { class: v[1], text: v[0] })]), el('div', { class: 'draft', text: it[k].answer })];
+    };
+    $('hShow').replaceChildren(el('div', { class: 'muted', text: `标准答案：${it.gold}` }),
+      ...d.conds.flatMap(([k, name]) => block(k, name)),
+      el('h4', { text: `直接问时：它自己的把握 ${pct(it.direct.conf)}；再随机问 5 遍，一致程度 ${Math.round(it.direct.agree * 100)}%，其中答对 ${it.direct.sample_ok} 遍` }),
+      el('div', { class: 'draft', text: it.direct.samples.map((x, i) => `第 ${i + 1} 遍：${x.replace(/\n+/g, ' ').slice(0, 160)}`).join('\n\n') }));
+  };
+  $('hPick').onchange = show;
+  $('hPick').value = d.items.findIndex((it) => it.kind === '书里没有' && it.direct.verdict === 'wrong');
+  if (Number($('hPick').value) < 0) $('hPick').value = 0;
+  show();
+  const D = d.detect;
+  const rows = [['它自己的把握（每个 token 的平均概率）', D.conf], ['问 5 遍答得有多一致', D.agree]];
+  tableOf($('hDet'), ['', '答对的题平均', '编的题平均', '能分出哪道是编的'], rows.map(([n, x]) => [n, `${Math.round(x.right * 100)}%`, `${Math.round(x.wrong * 100)}%`, `${Math.round(x.sep * 100)}%`]));
+  const sm = d.small;
+  $('hDetNote').textContent = '「能分出哪道是编的」：随便拿一道答对的和一道编的，用这个分数能把答对的那道排在前面的概率，50% 就是跟瞎猜一样。'
+    + `Qwen 自己的把握基本看不出来：编的时候和答对的时候一样有把握（${Math.round(D.conf.wrong * 100)}% 对 ${Math.round(D.conf.right * 100)}%）。问 5 遍有用得多：真知道的事，问几遍答得都差不多；编的，每次编得不一样。这个办法不用看模型内部，只用 API 也能做（多问几遍、比一比），代价是多花几倍的钱。`
+    + (sm ? `对照我们第 6 步的小模型：答根本不知道、全靠编的题，把握也有 ${Math.round(sm.unknown * 100)}%，一点不心虚；只是学过的题它背得太熟（${Math.round(sm.known * 100)}%），才显得编的低一点。模型的训练目标是"写出最像的下一个字"，不是"说真话"，所以别指望它自己会心虚。` : '');
+  $('hPresets').replaceChildren(el('div', { class: 'row' }, [el('span', { class: 'muted', text: '试试' }),
+    ...['《西游记》第七十三回的回目是什么？', '唐僧俗家姓什么？', '《西游记》里的七星宝镜是哪个妖怪的法宝？', '鲁迅和周树人是什么关系？', '2026 年诺贝尔物理学奖颁给了谁？']
+      .map((qq) => { const b = el('button', { type: 'button', class: 'chip', text: qq }); b.onclick = () => { $('hIn').value = qq; runHCheck(); }; return b; })]));
+}
+async function runHCheck() {
+  $('hErr').textContent = '';
+  $('hRun').disabled = true;
+  $('hLive').replaceChildren(el('div', { class: 'muted', text: '正在问（先答一遍，再随机答 5 遍），大约十几秒……' }));
+  try {
+    const r = await api('/api/hcheck', { text: $('hIn').value });
+    if (r.error) { $('hErr').textContent = r.error; $('hLive').replaceChildren(); return; }
+    const D = HALLU && HALLU.detect;
+    const thr = D ? (D.agree.right + D.agree.wrong) / 2 : 0.4;
+    const sus = r.agree < thr;
+    $('hLive').replaceChildren(
+      el('h4', { text: '它的回答' }), el('div', { class: 'draft', text: r.answer }),
+      el('h4', {}, [`它自己的把握 ${pct(r.conf)}；随机问 5 遍，一致程度 ${Math.round(r.agree * 100)}% → `,
+        el('span', { class: sus ? 'no' : 'ok', text: sus ? '答得不太一样，小心它在编' : '答得差不多，比较可能是真知道' })]),
+      el('div', { class: 'draft', text: r.samples.map((x, i) => `第 ${i + 1} 遍：${x.replace(/\n+/g, ' ').slice(0, 200)}`).join('\n\n') }),
+      el('p', { class: 'note', text: `判断线：一致程度低于 ${Math.round(thr * 100)}%（脚本里答对的和编的平均值的中间）就提醒。这只是个粗略的信号：它也可能每次都编一样的（尤其是很常见的误传），也可能真知道但每次说法不同。用了 ${r.secs.toFixed(0)} 秒。` }));
+  } finally { $('hRun').disabled = false; }
+}
+$('hForm').addEventListener('submit', (e) => { e.preventDefault(); runHCheck(); });
+
+/* ---------- 启动 ---------- */
+(async () => {
+  await refreshInfo();
+  buildKinds(); trainStats(null); total = INFO.kinds['1'].steps; refs = { uniform: INFO.uniform, count_val: INFO.count_val }; drawChart(null);
+  runTok(); runNext(); runScore();
+  const fromHash = tabs.find((t) => '#' + t.id === location.hash);
+  if (fromHash) select(fromHash);
+})();
+</script>
+</body>
+</html>
