@@ -9,3 +9,6 @@ data/
 *.safetensors
 .DS_Store
 wandb/
+
+# 个人计划页，只留在本地
+journey/plan.html
