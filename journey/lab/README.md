@@ -22,6 +22,7 @@
 - ⑫ 速度：KV cache：现场比一次有 KV cache 和没有各写 30 个 token 的速度；还有上下文越长越慢、多轮对话复用 cache、KV cache 占多少内存的图表
 - ⑬ 推理：先想再答：出猜球题考我们自己练的小模型（直接写 / 写过程 / 强化学习之后），两种写法和强化学习的正确率曲线；Qwen3.5 只写答案、不思考、思考三种答法的对比，能翻看每道题的思考草稿，还有思考预算曲线
 - ⑭ 幻觉：拿《西游记》原文当标准答案，看 Qwen 四类题（回目、书里没有的人物、错误前提、冷门细节）在四种问法下对、说不知道、编造各多少，逐题看回答；现场问任意问题，看它答 5 遍一不一样
+- ⑮ LoRA 微调：看 40 条训练数据长什么样、训练命令和 loss 曲线、补丁加在哪几层哪些矩阵、多少参数；现场问同一个问题，左右并排比原模型和加补丁后的回答（第一次要点几十秒加载）
 
 语料是繁体《西游记》，输入简体会自动转繁体（需要 `uv pip install --python .venv/bin/python opencc-python-reimplemented`，没装就只能输入繁体）。④ 练出来的模型存在 `data/playground/`（`neural.pt` 是第 3 步那种，`attn.pt` 是第 4 步的 attention 模型，跑 `step04_attention.py` 也会生成；`gpt.pt` 是第 5 步的完整小 GPT，只能由 `step05_gpt.py` 练出来，约 25 分钟；`sft.pt` 是第 6 步的对话模型，由 `step06_sft.py` 练出来，约 1 分半；`dpo.pt` 是第 7 步 DPO 之后的模型，由 `step07_dpo.py` 练出来，约 2 分半；`hf/` 里是第 7 步加餐用框架练的模型，由 `step07b_frameworks.py` 练出来，约 15 分钟，需要先装框架：`uv pip install --python .venv/bin/python transformers trl peft accelerate datasets`；`qwen_sampling.json` 是第 8 步脚本 `step08_qwen.py` 跑出来的对比结果，`speed.json` 是第 9 步 `step09_speed.py` 的结果，`think_small.pt` 和 `think_qwen.json` 是第 10 步两个脚本的结果，`hallu.json` 是第 11 步的结果，`lora.json` 和 `lora_adapter/` 是第 12 步微调前后的对比和 7 MB 的 LoRA 补丁）。⑪ 要用 mlx-lm（`uv pip install --python .venv/bin/python mlx-lm`），第一次会下载约 3 GB 的 Qwen3.5-4B；下载卡住不动时，加 `HF_HUB_DISABLE_XET=1` 再试。
 
@@ -42,7 +43,7 @@
 - [x] 第 9 步 速度：KV cache 开和关差多少，长对话为什么越来越慢（`step09_speed.py`）
 - [x] 第 10 步 推理模型：为什么想一想有用（小模型猜球）、怎么用强化学习练出来、Qwen 开和关思考差多少（`step10_think_small.py`、`step10_think_qwen.py`）
 - [x] 第 11 步 幻觉：它会在哪里编造、怎么发现、怎么减少（`step11_hallucination.py`）
-- [x] 第 12 步 LoRA 微调：在 Mac 上教真模型一个新本事（`step12_lora.py`，教它按「结论 / 三条要点 / 提醒」回答）
+- [x] 第 12 步 LoRA 微调：在 Mac 上教真模型一个新本事（`step12_lora.py`，教它按「结论 / 三条要点 / 提醒」回答；实验台「⑮ LoRA 微调」能看训练全过程并现场对比）
 - [ ] 第 13 步 成本：一次对话和一次 agent 任务各要多少 token
 - [ ] 第 14 步 安全：提示注入是怎么回事
 

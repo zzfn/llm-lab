@@ -727,6 +727,38 @@ def on_qwen(fn):
     return Qwen.pool.submit(run).result()
 
 
+class Lora:
+    """第 12 步：Qwen3.5-0.8B 的原模型和加了 LoRA 补丁的版本，两个都留着好对比。"""
+    base = None
+    tuned = None
+    tok = None
+    pool = None
+    lock = threading.Lock()
+
+
+def on_lora(fn):
+    """在专门的 MLX 线程里跑 fn(step12, 原模型, 微调后, 分词器)。第一次要点几十秒加载。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with Lora.lock:
+        if Lora.pool is None:
+            Lora.pool = ThreadPoolExecutor(max_workers=1)
+
+    def run():
+        import step12_lora as s12
+
+        if Lora.base is None:
+            from mlx_lm import load
+
+            if not (s12.ADAPTER / "adapters.safetensors").exists():
+                raise Fail("还没有 LoRA 补丁：先运行 step12_lora.py（约 4 分钟）")
+            Lora.base, Lora.tok = load(s12.MODEL)
+            Lora.tuned, _ = load(s12.MODEL, adapter_path=str(s12.ADAPTER))
+        return fn(s12, Lora.base, Lora.tuned, Lora.tok)
+
+    return Lora.pool.submit(run).result()
+
+
 def qwen_args(q) -> tuple[str, list[int], float, float, int]:
     text = q.get("text", [""])[0].strip()[:200]
     if not text:
@@ -892,6 +924,30 @@ def api_hcheck(q):
     return on_qwen(work)
 
 
+def api_lorainfo(q):
+    import step12_lora as s12
+
+    if not s12.SAVE.exists():
+        raise Fail("还没有 LoRA 实验的结果：先运行 step12_lora.py（约 4 分钟）")
+    return json.loads(s12.SAVE.read_text(encoding="utf-8"))
+
+
+def api_loratry(q):
+    """现场对比：同一个问题，问原模型和加了 LoRA 补丁的模型，各判一次格式。"""
+    text = q.get("text", [""])[0].strip()[:200]
+    if not text:
+        raise Fail("先输入一个问题")
+
+    def work(s12, base, tuned, tok):
+        t0 = time.time()
+        head, _ = s12.ask(base, tok, text)
+        after, _ = s12.ask(tuned, tok, text)
+        return {"q": text, "base": head, "tuned": after, "base_fmt": s12.score(head), "fmt": s12.score(after),
+                "secs": round(time.time() - t0, 1)}
+
+    return on_lora(work)
+
+
 ROUTES = {
     "/api/info": api_info,
     "/api/tokenize": api_tokenize,
@@ -917,6 +973,8 @@ ROUTES = {
     "/api/cups": api_cups,
     "/api/halluinfo": api_halluinfo,
     "/api/hcheck": api_hcheck,
+    "/api/lorainfo": api_lorainfo,
+    "/api/loratry": api_loratry,
 }
 
 

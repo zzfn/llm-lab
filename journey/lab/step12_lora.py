@@ -29,6 +29,7 @@ SAVE = ROOT / "data" / "playground" / "lora.json"
 MAX_NEW = 320
 TOTAL = 752_392_000  # 原模型参数量，mlx_lm 训练日志里报的数
 THINK_RE = re.compile(r"</?think>", re.I)
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 # 训练集：(问题, 结论, 三条要点, 提醒)。话题故意分散，让模型学的是格式不是内容。
 TRAIN: list[tuple[str, str, list[str], str]] = [
@@ -243,9 +244,18 @@ def train(iters: int, num_layers: int) -> float:
         "--grad-checkpoint", "--learning-rate", "1e-5", "--steps-per-report", "20",
         "--steps-per-eval", "10000", "--save-every", "10000",
     ]
+    train.curve = []  # type: ignore[attr-defined]
+    train.cmd = cmd  # type: ignore[attr-defined]
     print("训练命令：mlx_lm lora " + " ".join(cmd[cmd.index("--model"):]))
     t0 = time.perf_counter()
-    subprocess.run(cmd, check=True, cwd=ROOT)
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in proc.stdout:
+        print(line, end="")
+        m = re.match(r"\s*(\d+)\s+(val\s+)?([\d.]+)", ANSI_RE.sub("", line))
+        if m:
+            train.curve.append({"iter": int(m.group(1)), "loss": float(m.group(3)), "val": bool(m.group(2))})  # type: ignore[attr-defined]
+    if proc.wait() != 0:
+        raise SystemExit("训练失败，看上面的输出")
     return time.perf_counter() - t0
 
 
@@ -282,7 +292,24 @@ def main() -> None:
 
     evals = [{"q": r["q"], "base": r["out"][0], "tuned": r["tuned"],
               "fmt": score(r["tuned"]), "base_fmt": score(r["out"][0]), "tuned_s": r["tuned_s"]} for r in base]
+    samples = [{"q": q, "a": to_row(q, head, items, tail)["messages"][1]["content"]}
+               for q, head, items, tail in TRAIN[:3]]
+    cfg = json.loads((ADAPTER / "adapter_config.json").read_text())
+    tensors = mx.load(str(ADAPTER / "adapters.safetensors"))
+    shapes = {}
+    for name, v in tensors.items():
+        kind = "lora_a" if name.endswith("lora_a") else "lora_b"
+        key = f"{kind} {v.shape}"
+        shapes[key] = shapes.get(key, 0) + 1
+    layers_used = sorted({int(n.split("layers.")[1].split(".")[0]) for n in tensors})
+    modules = sorted({re.sub(r"^language_model\.model\.layers\.\d+\.", "", n).split(".lora")[0].split(".")[-1]
+                      for n in tensors})
+    adapter = {"r": cfg.get("lora_parameters", {}).get("rank"), "scale": cfg.get("lora_parameters", {}).get("scale"),
+               "num_layers": cfg.get("num_layers"), "layer_ids": layers_used, "modules": modules,
+               "shapes": shapes, "bytes": (ADAPTER / "adapters.safetensors").stat().st_size,
+               "command": "mlx_lm lora " + " ".join(train.cmd[train.cmd.index("--model"):])}  # type: ignore[attr-defined]
     out = {"model": MODEL, "iters": iters, "layers": layers, "train_s": round(secs, 1),
+           "curve": train.curve, "samples": samples, "adapter": adapter,
            "train_n": n_train, "valid_n": n_valid, "params": TOTAL, "adapter_params": tuned_n,
            "eval": evals,
            "base_ok": sum(e["base_fmt"]["ok"] for e in evals),
