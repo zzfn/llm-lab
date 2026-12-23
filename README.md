@@ -180,6 +180,7 @@ python -m src.serve out/rl/ckpt.pt --port 8001
 
 ## 分享与面试文档
 
+- **从零看懂大模型（12 步对照实验 + 交互实验台）**：[journey/lab/README.md](journey/lab/README.md)（跑 `.venv/bin/python journey/lab/setup_data.py` 可一键准备语料和分词器）
 - **交互式 HTML 原理图解（代码 × 动画对照，推荐）**：[docs/visual_guide.html](docs/visual_guide.html)（也可在 `python -m src.serve` 启动后访问 `/guide`）
 - 写给 Agent 研发团队的内部分享讲稿：[docs/team_sharing.md](docs/team_sharing.md)
 - 飞书学习与踩坑复盘记录：[docs/feishu_learning_log.md](docs/feishu_learning_log.md)

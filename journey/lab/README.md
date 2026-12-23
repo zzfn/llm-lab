@@ -1,5 +1,34 @@
 # 一步步做：Claude 写代码，你看效果
 
+## 拉下来 3 步跑通
+
+在仓库根目录执行（需 Python 3.11+，推荐 `uv`）：
+
+```bash
+# 1. 建环境并装基础依赖（torch + numpy + pytest）
+uv venv --python 3.12 && uv pip install --python .venv/bin/python -e ".[dev]"
+
+# 2. 自动准备《西游记》公版语料和 data/tokenizer.json（均在 .gitignore 中）
+.venv/bin/python journey/lab/setup_data.py
+
+# 3. 按需装可选依赖
+#    - 第 1 步分词对比 & 简繁转换
+uv pip install --python .venv/bin/python transformers huggingface_hub opencc-python-reimplemented
+#    - 第 7b 步 Hugging Face 框架对比（可选）
+uv pip install --python .venv/bin/python transformers trl peft accelerate datasets
+#    - 第 8–12 步真模型 Qwen3.5（仅 Apple Silicon Mac，首次下载约 3 GB）
+uv pip install --python .venv/bin/python mlx-lm
+```
+
+**运行顺序提示**（后面的步骤会读取前面生成的权重）：
+
+- `step02_bigram.py`、`step02_loss_demo.py`、`step03_neural.py`、`step04_attention.py`、`step05_gpt.py`：仅需基础依赖 + `setup_data.py`（其中 `step05_gpt.py` 生成 `gpt.pt`，Mac 约 20 分钟；想快速验证可先用 `--preset pico --steps 400`）
+- `step06_sft.py` 依赖 `data/playground/gpt.pt`（第 5 步产出）
+- `step07_dpo.py` 依赖 `data/playground/sft.pt`（第 6 步产出）
+- `step07b_frameworks.py` 依赖 `gpt.pt` 和 `dpo.pt`
+- `step08`–`step12` 仅限 Apple Silicon Mac（`mlx-lm`）；下载模型卡住时加 `HF_HUB_DISABLE_XET=1`
+- `step10_think_small.py` 只用 PyTorch，不依赖 Mac MLX
+
 每一步一个脚本，运行：`.venv/bin/python journey/lab/stepNN_xxx.py`。每步讲到的要点记在 `journey/notes/lab.md`。
 
 ## 实验台：每一步都能自己动手玩

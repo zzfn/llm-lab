@@ -12,3 +12,7 @@ wandb/
 
 # 个人计划页，只留在本地
 journey/plan.html
+
+# 科普视频渲染与本地缓存
+journey/video/
+.wrangler/
