@@ -10,8 +10,13 @@ data/
 .DS_Store
 wandb/
 
-# 个人计划页，只留在本地
+# 个人计划、记录与内部分享/面试文档，只留在本地
 journey/plan.html
+journey/interview.md
+CLAUDE.md
+docs/team_sharing.md
+docs/feishu_learning_log.md
+docs/interview_qa.md
 
 # 科普视频渲染与本地缓存
 journey/video/

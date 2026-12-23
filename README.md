@@ -13,7 +13,7 @@
 - [完整跑一遍（10 个阶段一条龙）](#完整跑一遍10-个阶段一条龙)
 - [OpenAI 兼容服务与聊天网页](#openai-兼容服务与聊天网页)
 - [单元测试与自检](#单元测试与自检)
-- [分享与面试文档](#分享与面试文档)
+- [文档与学习实验](#文档与学习实验)
 
 ---
 
@@ -86,8 +86,7 @@ src/
 tests/
   test_core.py   # 12 项核心等价性与数学性质单测
 docs/
-  team_sharing.md # 写给 Agent 研发团队的 30 分钟内部分享讲稿
-  interview_qa.md # 对照源码的 LLM 面试高频问题速查
+  visual_guide.html # 交互式 HTML 原理图解（代码 × 动画对照）
 ```
 
 ---
@@ -178,10 +177,7 @@ python -m src.serve out/rl/ckpt.pt --port 8001
 
 ---
 
-## 分享与面试文档
+## 文档与学习实验
 
 - **从零看懂大模型（12 步对照实验 + 交互实验台）**：[journey/lab/README.md](journey/lab/README.md)（跑 `.venv/bin/python journey/lab/setup_data.py` 可一键准备语料和分词器）
 - **交互式 HTML 原理图解（代码 × 动画对照，推荐）**：[docs/visual_guide.html](docs/visual_guide.html)（也可在 `python -m src.serve` 启动后访问 `/guide`）
-- 写给 Agent 研发团队的内部分享讲稿：[docs/team_sharing.md](docs/team_sharing.md)
-- 飞书学习与踩坑复盘记录：[docs/feishu_learning_log.md](docs/feishu_learning_log.md)
-- 对照源码的 LLM 面试原理速查：[docs/interview_qa.md](docs/interview_qa.md)
